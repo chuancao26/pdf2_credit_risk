@@ -273,7 +273,6 @@ print(f"  cat_cardinalities: {cat_cardinalities}")
 print(f"  n_num_features:    {len(NUM_COLS)}")
 print()
 
-print("RESUMEN PARA PRESENTACIÓN DE AVANCES")
 print(f"  Dataset:               Taiwan Credit Card Default (UCI id=350)")
 print(f"  Observaciones totales: {len(X):,}")
 print(f"  Features numéricas:    {len(NUM_COLS)}")

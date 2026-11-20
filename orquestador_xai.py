@@ -256,7 +256,7 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
         registro_intento["explicacion_generada"] = explicacion
         
         if not cot:
-            print("     ⚠️ Error: Bloque <think> ausente.")
+            print("     Error: Bloque <think> ausente.")
             motivo_rechazo = "MissingCoT: You did not include the <think> tags. Try again."
             registro_intento["error_type"] = "MissingCoT"
             registro_intento["veredicto_verifier"] = "reject"
@@ -280,7 +280,7 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
                 registro_intento["justificacion_verifier"] = justificacion
                 
                 if veredicto == "accept":
-                    print("     ✅ Certificado exitosamente.")
+                    print("    Certificado exitosamente.")
                     historial_intentos.append(registro_intento)
                     return {
                         "estado": "exito",
@@ -289,11 +289,11 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
                         "historial_completo": historial_intentos
                     }
                 else:
-                    print(f"     ❌ Rechazado: {error} - {justificacion}")
+                    print(f"    Rechazado: {error} - {justificacion}")
                     motivo_rechazo = f"Error Type: {error}. Justification: {justificacion}"
                     
             except json.JSONDecodeError:
-                print("     ⚠️ Error: La API no retornó JSON válido.")
+                print("     Error: La API no retornó JSON válido.")
                 motivo_rechazo = "FormatError: Return strictly valid JSON."
                 registro_intento["error_type"] = "FormatError"
                 registro_intento["veredicto_verifier"] = "reject"
@@ -305,7 +305,7 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
             
         historial_intentos.append(registro_intento)
             
-    print("  ❌ Se agotaron los intentos.")
+    print("   Se agotaron los intentos.")
     return {
         "estado": "fallo",
         "intentos_totales": max_intentos,
@@ -352,7 +352,7 @@ if __name__ == "__main__":
         archivo_log = f"logs_auditoria/audit_log_{perfil_str}.json"
         with open(archivo_log, "w", encoding="utf-8") as f:
             json.dump(resultado, f, indent=4, ensure_ascii=False)
-        print(f"  💾 Log de auditoría guardado en: {archivo_log}")
+        print(f"   Log de auditoría guardado en: {archivo_log}")
         
         # Guardar el dictamen final solo si fue certificado exitosamente
         if resultado["estado"] == "exito":
@@ -363,6 +363,6 @@ if __name__ == "__main__":
                 f.write(f"**Intentos de Certificación:** {resultado['intentos_totales']}/3\n")
                 f.write(f"---\n\n")
                 f.write(resultado["explicacion_final"])
-            print(f"  📄 Reporte final exportado a: {archivo_reporte}")
+            print(f"   Reporte final exportado a: {archivo_reporte}")
         else:
-            print(f"  ⚠️ No se generó dictamen final para {perfil_str} debido a fallos de certificación.")
+            print(f"   No se generó dictamen final para {perfil_str} debido a fallos de certificación.")

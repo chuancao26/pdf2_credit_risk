@@ -3,15 +3,10 @@
 Pipeline End-to-End: Adquisición de datos + EDA + Entrenamiento + SHAP
 para FT-Transformer sobre el dataset Taiwan Credit Card Default (UCI id=350).
 
-Hardware objetivo: GTX 1050 Ti (4GB VRAM)
-
 Este script fusiona en uno solo lo que antes eran dos pasos separados:
   1) Descarga, limpieza, EDA, encoding, split y normalización de los datos.
   2) Construcción, entrenamiento y auditoría XAI (SHAP) del FT-Transformer.
 
-Ya no es necesario guardar 'data_artefacts.pkl' en Colab y bajarlo a la PC:
-todo corre en el mismo proceso. Aun así, se guarda un .pkl de respaldo por
-si quieres reutilizar los artefactos sin volver a descargar el dataset.
 """
 
 import os
@@ -331,7 +326,7 @@ print(f"  Encoding categórico:   LabelEncoder (índices para FT-Transformer)")
 print(f"  Normalización num.:    StandardScaler (fit solo en train)")
 
 # ==========================================
-# 8. RESPALDO DE ARTEFACTOS (opcional)
+# 8. RESPALDO DE ARTEFACTOS
 # ==========================================
 artefactos = {
     "X_train_num": X_train_num, "X_train_cat": X_train_cat,
@@ -380,7 +375,7 @@ model = rtdl.FTTransformer(
 ).to(DEVICE)
 
 # ==========================================
-# 11. ENTRENAMIENTO (si no existe el modelo guardado)
+# 11. ENTRENAMIENTO
 # ==========================================
 if os.path.exists(MODEL_PATH):
     print(f"\n[INFO] Modelo previo detectado ({MODEL_PATH}). Cargando pesos...")
