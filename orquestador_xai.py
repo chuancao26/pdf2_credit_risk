@@ -8,8 +8,15 @@ import os
 import json
 import re
 import time
+import argparse
+from pathlib import Path
 from dotenv import load_dotenv
 from openai import OpenAI
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-dir", type=Path, help="Carpeta de evidencias generada por model.py")
+    args = parser.parse_args()
 
 # ==========================================
 # 1. CARGA DE CONFIGURACIÓN LOCAL
@@ -230,7 +237,7 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
         CLIENTE_JSON=cliente_str
     )
     
-    datos_combinados = f"[CONTEXT]:\n{contexto_str}\n\n[CLIENT DATA]:\n{cliente_str}"
+    datos_combinados = f"[CONTEXT]:\n{contexto_str}\n\n[SHAP GLOBAL]:\n{global_str}\n\n[CLIENT DATA]:\n{cliente_str}"
     
     # Rastro de auditoría completo para este cliente
     historial_intentos = []
@@ -316,6 +323,8 @@ def orquestador_xai_deepseek(contexto_str, global_str, cliente_str, max_intentos
 # 4. PUNTO DE ENTRADA INDUSTRIAL (BATCH PROCESSING)
 # ==========================================
 if __name__ == "__main__":
+    if args.run_dir:
+        os.chdir(args.run_dir.resolve())
     archivo_contexto = "contexto_explicacion.json"
     archivo_global = "shap_global.json"
     
@@ -326,6 +335,9 @@ if __name__ == "__main__":
         "cliente_riesgo_alto_idx318_xai.json",
         "cliente_riesgo_maximo_idx1306_xai.json"
     ]
+    if Path("perfiles_seleccionados.json").is_file():
+        with open("perfiles_seleccionados.json", encoding="utf-8") as stream:
+            archivos_clientes = [profile["archivo"] for profile in json.load(stream)]
     
     # Crear directorios para organizar salidas
     os.makedirs("resultados_xai", exist_ok=True)
