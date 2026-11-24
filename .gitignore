@@ -1,4 +1,26 @@
-runs/
+/runs/
+/experiments/runs/*
+!/experiments/runs/.gitkeep
+/data/evidence/*
+!/data/evidence/.gitkeep
+/artifacts/predictive/**/*.zip
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
+
+# Ejecuciones explicativas: se conservan localmente y se exportan por separado.
+/experiments/runs/*
+!/experiments/runs/.gitkeep
+
+# Pesos, matrices y paquetes nuevos; los archivos ya versionados no se eliminan.
+*.zip
+*.safetensors
+*.gguf
+/data/evidence/*
+!/data/evidence/.gitkeep
+!/data/evidence/README.md
+
+# Archivos temporales de notebooks.
+.ipynb_checkpoints/

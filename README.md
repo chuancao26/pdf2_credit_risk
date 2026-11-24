@@ -1,8 +1,101 @@
-# FT-Transformer: ejecución y evidencias para la tesis
+# Riesgo crediticio y evaluación de narrativas XAI
+
+El proyecto se organiza para evaluar duplas Explicador–Verificador, errores
+sintéticos y correcciones de narrativas basadas en la importancia SHAP global.
+Se conserva el modelo predictivo y se utilizan sus outputs existentes. La
+preparación global ya está disponible; la inferencia y evaluación están pendientes.
+
+## Estructura de trabajo
+
+```text
+pdf2_credit_risk/
+├── configs/                 # Modelos y protocolos experimentales
+├── prompts/                 # Explicador, Verificador y corrección
+├── src/credit_xai/          # Módulos futuros de la metodología
+├── deployments/modal/      # Despliegue futuro en Modal
+├── data/
+│   ├── evidence/            # Evidencia global vinculada al modelo predictivo
+│   └── benchmarks/
+│       ├── development/     # Casos para desarrollar prompts y controles
+│       └── evaluation/      # Casos reservados para evaluación final
+├── experiments/
+│   ├── templates/run/       # Estructura de una ejecución explicativa
+│   └── runs/                # Ejecuciones nuevas, excluidas de Git
+├── reports/                 # Tablas, figuras y ejemplos seleccionados
+├── artifacts/predictive/    # Paquetes predictivos de referencia
+├── legacy/exploratory/      # Artefactos y narrativas exploratorias anteriores
+├── notebooks/              # Notebook de Colab existente
+├── docs/                   # Organización y registro de movimientos
+├── tests/                  # Pruebas existentes y futuras
+├── model.py                # Pipeline predictivo actual
+├── baseline.py             # Comparación predictiva actual
+├── orquestador_xai.py       # Orquestador DeepSeek actual
+└── evidence.py             # Registro y empaquetado actual
+```
+
+Lee [docs/estructura.md](docs/estructura.md) para conocer el recorrido de los
+datos, la plantilla de ejecución y los límites de esta reorganización.
+
+## Preparar una narrativa global sin ejecutar un LLM
+
+Desde la raíz del repositorio:
+
+```bash
+PYTHONPATH=src python -m credit_xai.generation.prepare_global \
+  --source artifacts/predictive/20261120T152513_489187Z/20261120T152513_489187Z.zip \
+  --output data/evidence/global_reference_v1 \
+  --top-k 5
+```
+
+El comando lee los outputs directamente del ZIP (o de una carpeta extraída),
+comprueba sus hashes si hay manifiesto y utiliza el CSV global con precisión
+completa cuando está disponible. No carga los pesos ni recalcula SHAP.
+El directorio de salida debe ser nuevo para evitar sobrescribir otra preparación.
+
+Produce `global_evidence.json`, `explainer_prompt.txt` y `preparation.json`.
+Todavía no genera texto mediante un LLM ni consume Modal/API. La plantilla está
+en [prompts/explainer/global_v1.txt](prompts/explainer/global_v1.txt).
+La entrada contiene el ranking completo y selecciona cinco factores para el
+texto por defecto, incluyendo empates en el límite. Se excluyen perfiles,
+umbrales locales, etiquetas de clientes y promedios SHAP con signo.
+
+La narrativa se limitará a importancia global: no interpretará efectos de
+valores altos/bajos ni causalidad. Las repeticiones sobre un mismo ranking
+permitirán estudiar variabilidad de generación, no equivaldrán a nuevos clientes.
+
+Pruebas sin dependencias científicas ni inferencia:
+
+```bash
+python -B -m unittest discover -s tests -p test_global_narrative.py -v
+```
+
+Los scripts se mantienen en la raíz para conservar las rutas utilizadas por el
+notebook y por `evidence.py`. La extracción a módulos de `src/credit_xai/` se hará
+en la siguiente etapa. El notebook está en [notebooks/tesis.ipynb](notebooks/tesis.ipynb).
+
+## Pipeline predictivo y explicativo existente
 
 `model.py` es el único pipeline de preparación, entrenamiento, evaluación y SHAP.
 `baseline.py` compara los modelos clásicos sobre sus artefactos; `orquestador_xai.py`
 genera explicaciones con DeepSeek. `evidence.py` registra y empaqueta las ejecuciones.
+
+Los pesos y resultados exploratorios antes ubicados en la raíz están ahora en
+`legacy/exploratory/`. El ZIP predictivo y su registro de noviembre están en
+`artifacts/predictive/20261120T152513_489187Z/`. Su contenido no se ha alterado.
+El ZIP debe extraerse a una carpeta propia antes de utilizar `--run-dir`.
+
+Para trabajar con los artefactos históricos, prepara una copia de
+`legacy/exploratory/` y selecciónala explícitamente desde la raíz del repositorio:
+
+```bash
+python baseline.py --run-dir /ruta/a/la/copia_de_trabajo
+python orquestador_xai.py --run-dir /ruta/a/la/copia_de_trabajo
+```
+
+Estos comandos ejecutan modelos o llamadas a DeepSeek y escriben resultados en
+la copia seleccionada. Se muestran como referencia de compatibilidad, no como pasos de
+validación de la nueva metodología. Los resultados explicativos nuevos irán en
+`experiments/runs/` cuando se implemente su ejecutor.
 
 ## Colab
 
