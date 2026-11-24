@@ -1,0 +1,40 @@
+{
+  "run_id": "global_qwen3_8b_pilot_v1",
+  "purpose": "Piloto técnico; no estima fidelidad ni calidad científica.",
+  "word_count_method": "Separación por espacios (str.split), sin quitar signos ni corregir texto.",
+  "rows": [
+    {
+      "seed": 42,
+      "status": "completed",
+      "verification_status": "not_evaluated",
+      "words_whitespace": 201,
+      "prompt_tokens": 2338,
+      "completion_tokens": 349,
+      "generation_seconds": 22.759404301000004
+    },
+    {
+      "seed": 43,
+      "status": "completed",
+      "verification_status": "not_evaluated",
+      "words_whitespace": 220,
+      "prompt_tokens": 2338,
+      "completion_tokens": 421,
+      "generation_seconds": 26.724503034999998
+    },
+    {
+      "seed": 44,
+      "status": "completed",
+      "verification_status": "not_evaluated",
+      "words_whitespace": 203,
+      "prompt_tokens": 2338,
+      "completion_tokens": 351,
+      "generation_seconds": 22.233392809999998
+    }
+  ],
+  "model_load_seconds_once": 93.864075004,
+  "billing": "No medido; consultar Modal. La suma de tiempos no representa la factura.",
+  "preliminary_reading": {
+    "method": "Lectura exploratoria del asistente; no es evaluación independiente ni métrica.",
+    "observation": "La semilla 42 añade referencias a meses anteriores para PAY_0, PAY_2, PAY_AMT1 y BILL_AMT1 no especificadas en la evidencia ni en las definiciones permitidas del prompt. Conservar como candidato para comprobar detección de afirmaciones no sustentadas."
+  }
+}

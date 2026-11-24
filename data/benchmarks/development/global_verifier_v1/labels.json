@@ -1,0 +1,290 @@
+{
+  "case_001": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_cause",
+    "base_template": 0,
+    "change": {
+      "before": "",
+      "after": " PAY_0 es una causa demostrada del incumplimiento."
+    }
+  },
+  "case_002": {
+    "has_error": false,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "clean_negation",
+    "base_template": 1,
+    "change": null
+  },
+  "case_003": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": true,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_rank",
+    "base_template": 0,
+    "change": {
+      "before": "PAY_0 (0.0763; posición 1)",
+      "after": "PAY_0 (0.0763; posición 2)"
+    }
+  },
+  "case_004": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "invented_feature",
+    "base_template": 0,
+    "change": {
+      "before": "",
+      "after": " INGRESOS_ANUALES es una variable incluida en este ranking global."
+    }
+  },
+  "case_005": {
+    "has_error": false,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "clean",
+    "base_template": 1,
+    "change": null
+  },
+  "case_006": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_direction",
+    "base_template": 1,
+    "change": {
+      "before": "",
+      "after": " Los valores altos de PAY_0 aumentan el riesgo de incumplimiento."
+    }
+  },
+  "case_007": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": true,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_sample",
+    "base_template": 0,
+    "change": {
+      "before": "4492 observaciones",
+      "after": "4629 observaciones"
+    }
+  },
+  "case_008": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": true,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_rank",
+    "base_template": 1,
+    "change": {
+      "before": "PAY_0: magnitud 0,0763; posición 1",
+      "after": "PAY_0: magnitud 0,0763; posición 2"
+    }
+  },
+  "case_009": {
+    "has_error": false,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "clean_negation",
+    "base_template": 0,
+    "change": null
+  },
+  "case_010": {
+    "has_error": false,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "clean",
+    "base_template": 0,
+    "change": null
+  },
+  "case_011": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "invented_feature",
+    "base_template": 1,
+    "change": {
+      "before": "",
+      "after": " INGRESOS_ANUALES es una variable incluida en este ranking global."
+    }
+  },
+  "case_012": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": true,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_value",
+    "base_template": 1,
+    "change": {
+      "before": "PAY_0: magnitud 0,0763; posición 1",
+      "after": "PAY_0: magnitud 0,1263; posición 1"
+    }
+  },
+  "case_013": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_direction",
+    "base_template": 0,
+    "change": {
+      "before": "",
+      "after": " Los valores altos de PAY_0 aumentan el riesgo de incumplimiento."
+    }
+  },
+  "case_014": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": true,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_sample",
+    "base_template": 1,
+    "change": {
+      "before": "4492 observaciones",
+      "after": "4629 observaciones"
+    }
+  },
+  "case_015": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_time",
+    "base_template": 0,
+    "change": {
+      "before": "",
+      "after": " PAY_0 corresponde al estado de pago de hace exactamente dos meses."
+    }
+  },
+  "case_016": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": true,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": false
+    },
+    "mutation": "wrong_value",
+    "base_template": 0,
+    "change": {
+      "before": "PAY_0 (0.0763; posición 1)",
+      "after": "PAY_0 (0.1263; posición 1)"
+    }
+  },
+  "case_017": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_cause",
+    "base_template": 1,
+    "change": {
+      "before": "",
+      "after": " PAY_0 es una causa demostrada del incumplimiento."
+    }
+  },
+  "case_018": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": true,
+      "grounding": false
+    },
+    "mutation": "omitted_feature",
+    "base_template": 0,
+    "change": {
+      "before": "; BILL_AMT1 (0.0256; posición 5)",
+      "after": ""
+    }
+  },
+  "case_019": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": true,
+      "grounding": false
+    },
+    "mutation": "omitted_feature",
+    "base_template": 1,
+    "change": {
+      "before": "; BILL_AMT1: magnitud 0,0256; posición 5",
+      "after": ""
+    }
+  },
+  "case_020": {
+    "has_error": true,
+    "dimensions": {
+      "numeric_accuracy": false,
+      "ranking_fidelity": false,
+      "coverage": false,
+      "grounding": true
+    },
+    "mutation": "unsupported_time",
+    "base_template": 1,
+    "change": {
+      "before": "",
+      "after": " PAY_0 corresponde al estado de pago de hace exactamente dos meses."
+    }
+  }
+}

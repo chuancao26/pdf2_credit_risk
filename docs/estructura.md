@@ -7,8 +7,12 @@ Los perfiles individuales y las atribuciones locales quedan como antecedentes
 históricos y no forman parte de la entrada de esta metodología. El modelo se
 conserva y solo se consumen sus outputs.
 
-Se implementó la preparación de evidencia global y de un prompt inicial. La
-inferencia remota, las mutaciones, el Verificador y las métricas están pendientes.
+Se implementaron la preparación global, un prompt inicial, el registro reanudable
+de generaciones y un piloto remoto con Qwen3-8B. Hay un Verificador LLM,
+reglas parciales, ocho tipos de error sintético y métricas de detección en un
+benchmark de desarrollo. El [protocolo](validacion_narrativas.md) especifica
+etiquetas, abstenciones y límites. La evaluación reservada y las correcciones
+siguen pendientes.
 Los cinco scripts de la raíz conservan exactamente su contenido.
 
 El repositorio LaTeX, sus figuras y las evidencias de `../resultados/` permanecen
@@ -35,8 +39,9 @@ como material de consulta; no es una dependencia de ejecución.
 | `tests/` | Comprobaciones locales sin inferencia remota ni gasto de GPU |
 
 Las duplas se definirán en el protocolo experimental, no mediante nombres de
-carpetas que implícitamente seleccionen un modelo. No se han seleccionado ni
-descargado modelos en esta etapa.
+carpetas que implícitamente seleccionen un modelo. El primer Explicador es
+Qwen3-8B, con una revisión fija y tres semillas en `configs/`. La documentación
+del piloto está en `deployments/modal/README.md`.
 
 ## Datos y referencias
 
@@ -49,8 +54,11 @@ descargado modelos en esta etapa.
   diferentes sobre el mismo ranking; no representan muestras independientes
   de clientes ni justifican generalización a otros modelos o datasets.
 - `data/benchmarks/development/`: casos para construir y depurar el procedimiento.
+  `global_verifier_v1/` contiene 20 casos de dos plantillas, con etiquetas y
+  modificaciones conocidas separadas de las entradas del LLM.
 - `data/benchmarks/evaluation/`: casos y etiquetas reservados para la evaluación.
-  No se utilizarán para ajustar prompts. Su esquema se definirá con el código.
+  No se utilizarán para ajustar prompts. Esta carpeta sigue reservada y vacía;
+  no contiene una evaluación final.
 - `legacy/exploratory/`: pesos, datos, contexto, perfiles, logs y dictámenes
   históricos. Se preservan como referencia; trabajar sobre una copia si se
   ejecutan los scripts anteriores.
@@ -82,10 +90,10 @@ con el borrador inicial. Los errores sintéticos y las narrativas naturales se
 evaluarán por separado. Una aceptación del Verificador no es una etiqueta de
 corrección para la evaluación.
 
-Esta organización permite generar los borradores con un modelo, guardar el
-estado y cargar después otro modelo en Modal. Reanudar una etapa no deberá
-repetir las inferencias ya completadas. Estos comportamientos aún deben
-implementarse y probarse.
+Esta organización permite generar los borradores con un modelo y guardar el
+estado. El ejecutor del piloto omite respuestas ya guardadas al reanudar y
+rechaza cambios de datos o configuración. La comparación con otro modelo y
+las ramas de corrección todavía deben implementarse.
 
 ## Productos
 

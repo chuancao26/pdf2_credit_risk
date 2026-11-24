@@ -1,0 +1,160 @@
+{
+  "schema_version": "global-narrative-evidence/1",
+  "scope": "global",
+  "provenance": {
+    "predictive_run_id": "20261120T152513_489187Z",
+    "checkpoint_sha256": "1524487d54530d6ca5b04ba60433eb92da9b3a3135b87062a7a70a3b9dc965a0",
+    "source_sha256": {
+      "ejecucion.json": "1630afed3c17e02cfe941fd6c7ea6ea7ddc6dea01f262fa7f1fcdbdc42dc8bed",
+      "importancia_global.csv": "4d528fde5e9ea283d698f8b6aff19a885d2311e2681550ba72719a8851ea83db",
+      "shap_global.json": "ec71e77cb4dbf70248083c615b7c4b4cae05b249bc0fe1a12278bb64b75a7c35"
+    },
+    "manifest_verified_for_inputs": true
+  },
+  "target": "Incumplimiento del pago el mes siguiente (clase 1)",
+  "sample": {
+    "split": "test",
+    "n": 4492
+  },
+  "attribution": {
+    "method": "SHAP",
+    "aggregation": "mean_absolute_shap",
+    "output_scale": "sigmoid_score",
+    "precision": "csv_sin_redondeo_adicional",
+    "interpretation": "Magnitud media absoluta de las atribuciones en la muestra evaluada; no dirección ni causalidad."
+  },
+  "ranking": [
+    {
+      "feature": "PAY_0",
+      "rank": 1,
+      "mean_abs_shap": 0.07632956633511281
+    },
+    {
+      "feature": "LIMIT_BAL",
+      "rank": 2,
+      "mean_abs_shap": 0.04531693115019639
+    },
+    {
+      "feature": "PAY_AMT1",
+      "rank": 3,
+      "mean_abs_shap": 0.03148665204192641
+    },
+    {
+      "feature": "PAY_2",
+      "rank": 4,
+      "mean_abs_shap": 0.029200762352064213
+    },
+    {
+      "feature": "BILL_AMT1",
+      "rank": 5,
+      "mean_abs_shap": 0.025624441198050935
+    },
+    {
+      "feature": "PAY_3",
+      "rank": 6,
+      "mean_abs_shap": 0.016036510481538545
+    },
+    {
+      "feature": "PAY_6",
+      "rank": 7,
+      "mean_abs_shap": 0.013213764180160702
+    },
+    {
+      "feature": "PAY_4",
+      "rank": 8,
+      "mean_abs_shap": 0.012175099526547436
+    },
+    {
+      "feature": "PAY_AMT2",
+      "rank": 9,
+      "mean_abs_shap": 0.011645944319751435
+    },
+    {
+      "feature": "PAY_AMT3",
+      "rank": 10,
+      "mean_abs_shap": 0.010516155585387685
+    },
+    {
+      "feature": "PAY_AMT4",
+      "rank": 11,
+      "mean_abs_shap": 0.00891884403675643
+    },
+    {
+      "feature": "BILL_AMT3",
+      "rank": 12,
+      "mean_abs_shap": 0.007842625691386615
+    },
+    {
+      "feature": "PAY_5",
+      "rank": 13,
+      "mean_abs_shap": 0.006643200055034192
+    },
+    {
+      "feature": "SEX",
+      "rank": 14,
+      "mean_abs_shap": 0.006097834125861559
+    },
+    {
+      "feature": "BILL_AMT2",
+      "rank": 15,
+      "mean_abs_shap": 0.005814070084223242
+    },
+    {
+      "feature": "MARRIAGE",
+      "rank": 16,
+      "mean_abs_shap": 0.00549970688286227
+    },
+    {
+      "feature": "PAY_AMT6",
+      "rank": 17,
+      "mean_abs_shap": 0.003112489978869972
+    },
+    {
+      "feature": "EDUCATION",
+      "rank": 18,
+      "mean_abs_shap": 0.002776138159078493
+    },
+    {
+      "feature": "PAY_AMT5",
+      "rank": 19,
+      "mean_abs_shap": 0.0016926048050164377
+    },
+    {
+      "feature": "AGE",
+      "rank": 20,
+      "mean_abs_shap": 0.0016303649995918698
+    },
+    {
+      "feature": "BILL_AMT5",
+      "rank": 21,
+      "mean_abs_shap": 0.0013303447734115492
+    },
+    {
+      "feature": "BILL_AMT4",
+      "rank": 22,
+      "mean_abs_shap": 0.0012776741287556135
+    },
+    {
+      "feature": "BILL_AMT6",
+      "rank": 23,
+      "mean_abs_shap": 0.0005576579519944207
+    }
+  ],
+  "required_features": [
+    "PAY_0",
+    "LIMIT_BAL",
+    "PAY_AMT1",
+    "PAY_2",
+    "BILL_AMT1"
+  ],
+  "selection": {
+    "top_k": 5,
+    "include_boundary_ties": true
+  },
+  "limits": [
+    "No contiene atribuciones locales ni perfiles de clientes.",
+    "No permite inferir el efecto de valores altos o bajos de una característica.",
+    "La media absoluta no establece una contribución positiva o negativa.",
+    "No demuestra causalidad, calibración, equidad ni aptitud de concesión de crédito."
+  ]
+}

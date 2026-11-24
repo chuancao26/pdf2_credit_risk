@@ -1,0 +1,19 @@
+{
+  "schema_version": "global-verifier-benchmark/1",
+  "split": "development",
+  "n_cases": 20,
+  "n_base_templates": 2,
+  "predictive_run_id": "20261120T152513_489187Z",
+  "files_sha256": {
+    "cases.json": "0873dec5b8fda0fe9ceb3721e9f4afa071c977855cd42669daf08aeb5102e7c1",
+    "labels.json": "b3a3ad760841b19a343d6944ddb24ad0a570f1ed3732e8354e1b3e7232c0abfe",
+    "global_evidence.json": "a77b8c1265457df43e5a6e2ad6d66f685b8ecfffcb5c5f4fd4a14e43fd5577e3"
+  },
+  "positive_class": "narrative_contains_error",
+  "label_origin": "Controlled template + one explicit edit, not expert annotation",
+  "limitations": [
+    "One global evidence; correlated cases from two templates.",
+    "Development only; no held-out claims or confidence intervals.",
+    "Generated narratives are not clean controls without independent annotation."
+  ]
+}

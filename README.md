@@ -3,7 +3,9 @@
 El proyecto se organiza para evaluar duplas Explicador–Verificador, errores
 sintéticos y correcciones de narrativas basadas en la importancia SHAP global.
 Se conserva el modelo predictivo y se utilizan sus outputs existentes. La
-preparación global ya está disponible; la inferencia y evaluación están pendientes.
+preparación global y el ejecutor del Explicador están disponibles. El piloto de
+Modal genera tres narrativas. Está implementado un primer Verificador, un
+baseline de reglas y un benchmark de desarrollo con errores controlados.
 
 ## Estructura de trabajo
 
@@ -11,8 +13,8 @@ preparación global ya está disponible; la inferencia y evaluación están pend
 pdf2_credit_risk/
 ├── configs/                 # Modelos y protocolos experimentales
 ├── prompts/                 # Explicador, Verificador y corrección
-├── src/credit_xai/          # Módulos futuros de la metodología
-├── deployments/modal/      # Despliegue futuro en Modal
+├── src/credit_xai/          # Preparación y registro de generaciones; módulos futuros
+├── deployments/modal/      # Piloto efímero Qwen3-8B
 ├── data/
 │   ├── evidence/            # Evidencia global vinculada al modelo predictivo
 │   └── benchmarks/
@@ -69,6 +71,30 @@ Pruebas sin dependencias científicas ni inferencia:
 python -B -m unittest discover -s tests -p test_global_narrative.py -v
 ```
 
+## Generar narrativas con Qwen3-8B en Modal
+
+El piloto usa la evidencia global anterior y conserva por separado cada
+repetición, la configuración, el uso de tokens y los tiempos. Se ejecuta una
+sola L4 y no se publica un servicio permanente. Lee
+[deployments/modal/README.md](deployments/modal/README.md) para instalar el SDK,
+comprobar la preparación sin gasto y ejecutar o reanudar las tres generaciones.
+
+Las narrativas generadas no se consideran verificadas. El modelo predictivo,
+sus pesos y las atribuciones SHAP no cambian al ejecutar este piloto.
+
+## Verificar narrativas y medir detección de errores
+
+El [protocolo de desarrollo](docs/validacion_narrativas.md) define cuatro
+dimensiones: cifras, ranking, cobertura y sustento. Incluye 20 casos con etiquetas
+conocidas, separadas de las entradas del Verifier, y comprobaciones independientes
+mediante reglas parciales. Qwen3-8B realiza una revisión posterior en Modal.
+Se guardan respuestas originales, errores de formato, abstenciones y métricas de
+detección. Las tres narrativas naturales se revisan aparte, sin atribuirles una
+etiqueta de verdad a partir de la aceptación del propio Verifier.
+
+Las tablas de este piloto pertenecen a desarrollo; la evaluación reservada y
+las iteraciones de corrección todavía no se han implementado.
+
 Los scripts se mantienen en la raíz para conservar las rutas utilizadas por el
 notebook y por `evidence.py`. La extracción a módulos de `src/credit_xai/` se hará
 en la siguiente etapa. El notebook está en [notebooks/tesis.ipynb](notebooks/tesis.ipynb).
@@ -94,8 +120,8 @@ python orquestador_xai.py --run-dir /ruta/a/la/copia_de_trabajo
 
 Estos comandos ejecutan modelos o llamadas a DeepSeek y escriben resultados en
 la copia seleccionada. Se muestran como referencia de compatibilidad, no como pasos de
-validación de la nueva metodología. Los resultados explicativos nuevos irán en
-`experiments/runs/` cuando se implemente su ejecutor.
+validación de la nueva metodología. Los resultados explicativos nuevos se
+guardan en `experiments/runs/`.
 
 ## Colab
 

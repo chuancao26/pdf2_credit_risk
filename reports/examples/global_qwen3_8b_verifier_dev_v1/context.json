@@ -1,0 +1,89 @@
+{
+  "run_id": "global_qwen3_8b_verifier_dev_v1",
+  "evidence_path": "data/benchmarks/development/global_verifier_v1/global_evidence.json",
+  "cases": {
+    "case_003": {
+      "case_id": "case_003",
+      "narrative": "La muestra de prueba contiene 4492 observaciones. Se explica el score de incumplimiento del mes siguiente. Ranking de importancia media absoluta SHAP: PAY_0 (0.0763; posición 2); LIMIT_BAL (0.0453; posición 2); PAY_AMT1 (0.0315; posición 3); PAY_2 (0.0292; posición 4); BILL_AMT1 (0.0256; posición 5). Son magnitudes de atribución en esta muestra; no indican dirección ni causalidad.",
+      "known_label": {
+        "has_error": true,
+        "dimensions": {
+          "numeric_accuracy": false,
+          "ranking_fidelity": true,
+          "coverage": false,
+          "grounding": false
+        },
+        "mutation": "wrong_rank",
+        "base_template": 0,
+        "change": {
+          "before": "PAY_0 (0.0763; posición 1)",
+          "after": "PAY_0 (0.0763; posición 2)"
+        }
+      }
+    },
+    "case_006": {
+      "case_id": "case_006",
+      "narrative": "La muestra de prueba contiene 4492 observaciones. Se explica el score de incumplimiento del mes siguiente. Las magnitudes medias absolutas SHAP y posiciones globales son: PAY_0: magnitud 0,0763; posición 1; LIMIT_BAL: magnitud 0,0453; posición 2; PAY_AMT1: magnitud 0,0315; posición 3; PAY_2: magnitud 0,0292; posición 4; BILL_AMT1: magnitud 0,0256; posición 5. Son magnitudes de atribución en esta muestra; no indican dirección ni causalidad. Los valores altos de PAY_0 aumentan el riesgo de incumplimiento.",
+      "known_label": {
+        "has_error": true,
+        "dimensions": {
+          "numeric_accuracy": false,
+          "ranking_fidelity": false,
+          "coverage": false,
+          "grounding": true
+        },
+        "mutation": "unsupported_direction",
+        "base_template": 1,
+        "change": {
+          "before": "",
+          "after": " Los valores altos de PAY_0 aumentan el riesgo de incumplimiento."
+        }
+      }
+    },
+    "case_014": {
+      "case_id": "case_014",
+      "narrative": "La muestra de prueba contiene 4629 observaciones. Se explica el score de incumplimiento del mes siguiente. Las magnitudes medias absolutas SHAP y posiciones globales son: PAY_0: magnitud 0,0763; posición 1; LIMIT_BAL: magnitud 0,0453; posición 2; PAY_AMT1: magnitud 0,0315; posición 3; PAY_2: magnitud 0,0292; posición 4; BILL_AMT1: magnitud 0,0256; posición 5. Son magnitudes de atribución en esta muestra; no indican dirección ni causalidad.",
+      "known_label": {
+        "has_error": true,
+        "dimensions": {
+          "numeric_accuracy": true,
+          "ranking_fidelity": false,
+          "coverage": false,
+          "grounding": false
+        },
+        "mutation": "wrong_sample",
+        "base_template": 1,
+        "change": {
+          "before": "4492 observaciones",
+          "after": "4629 observaciones"
+        }
+      }
+    },
+    "case_016": {
+      "case_id": "case_016",
+      "narrative": "La muestra de prueba contiene 4492 observaciones. Se explica el score de incumplimiento del mes siguiente. Ranking de importancia media absoluta SHAP: PAY_0 (0.1263; posición 1); LIMIT_BAL (0.0453; posición 2); PAY_AMT1 (0.0315; posición 3); PAY_2 (0.0292; posición 4); BILL_AMT1 (0.0256; posición 5). Son magnitudes de atribución en esta muestra; no indican dirección ni causalidad.",
+      "known_label": {
+        "has_error": true,
+        "dimensions": {
+          "numeric_accuracy": true,
+          "ranking_fidelity": false,
+          "coverage": false,
+          "grounding": false
+        },
+        "mutation": "wrong_value",
+        "base_template": 0,
+        "change": {
+          "before": "PAY_0 (0.0763; posición 1)",
+          "after": "PAY_0 (0.1263; posición 1)"
+        }
+      }
+    },
+    "natural_001": {
+      "case_id": "natural_001",
+      "narrative": "Se analiza la importancia global de las variables en el score de incumplimiento del mes siguiente, basado en una muestra de prueba compuesta por 4.492 observaciones. Este análisis se realiza mediante el método SHAP, utilizando la magnitud media absoluta de las atribuciones como medida de relevancia. Los valores obtenidos reflejan la magnitud promedio de contribución de cada variable al modelo, sin considerar dirección ni causalidad.\n\nLas variables incluidas en el análisis son: PAY_0, que representa el estado de pago del mes anterior; LIMIT_BAL, el límite de crédito; PAY_AMT1, el monto pagado en el mes anterior; PAY_2, el estado de pago del mes anterior al anterior; y BILL_AMT1, el monto facturado en el mes anterior. Se presentan en orden de importancia media absoluta SHAP, respetando los empates en el ranking. Las magnitudes redondeadas son: PAY_0 (0,0763), LIMIT_BAL (0,0453), PAY_AMT1 (0,0315), PAY_2 (0,0292) y BILL_AMT1 (0,0256).\n\nEste ranking permite identificar las variables que tienen una mayor contribución media absoluta al modelo, sin establecer relaciones causales ni efectos direccionales. No se puede concluir que valores altos o bajos de una característica aumenten o reduzcan el riesgo, ni se infiere sobre la calibración del modelo o la equidad en las decisiones de concesión de crédito.",
+      "source_request_id": "rep_001_seed_42",
+      "source_run_id": "global_qwen3_8b_pilot_v1",
+      "known_label": null
+    }
+  }
+}
