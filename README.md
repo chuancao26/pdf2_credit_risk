@@ -1,5 +1,13 @@
 # Riesgo crediticio y evaluación de narrativas XAI
 
+**Piloto cruzado v2.** Usa el perfil 867 con contexto SHAP global y compara
+Qwen3-8B, GPT-OSS-20B y DeepSeek-R1-Distill-Qwen-7B en ambos roles. Están
+disponibles los [prompts y criterios](docs/prompts_perfil_v2.md) y el
+[lanzador de Modal](deployments/modal/README.md#piloto-cruzado-del-perfil-867-v2).
+La prueba técnica en GPU confirmó la carga de los tres modelos y reveló fallos
+en los contratos de salida. Las secciones siguientes describen el piloto global
+v1.
+
 El proyecto se organiza para evaluar duplas Explicador–Verificador, errores
 sintéticos y correcciones de narrativas basadas en la importancia SHAP global.
 Se conserva el modelo predictivo y se utilizan sus outputs existentes. La

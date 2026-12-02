@@ -2,7 +2,14 @@
 
 ## Estado actual
 
-El alcance acordado es generar y evaluar narrativas de importancia SHAP global.
+La revisión más reciente añade [prompts de perfil v2](prompts_perfil_v2.md): datos
+registrados del usuario y contexto SHAP global, sin atribuciones locales ni
+explicación de las contribuciones a su score individual. El banco sintético y
+la ejecución cruzada se describen en el
+[lanzador de Modal](../deployments/modal/README.md#piloto-cruzado-del-perfil-867-v2).
+Los párrafos y comandos siguientes describen el piloto global v1.
+
+El alcance del piloto v1 es generar y evaluar narrativas de importancia SHAP global.
 Los perfiles individuales y las atribuciones locales quedan como antecedentes
 históricos y no forman parte de la entrada de esta metodología. El modelo se
 conserva y solo se consumen sus outputs.

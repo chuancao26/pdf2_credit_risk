@@ -166,3 +166,89 @@ inferencia. El conjunto reservado para evaluación final permanece sin utilizar.
 - [Modal: GPU](https://modal.com/docs/guide/gpu).
 - [Modal: timeouts](https://modal.com/docs/guide/timeouts).
 - [Modal: precios](https://modal.com/pricing).
+
+## Piloto cruzado del perfil 867 (v2)
+
+`profile_pilot.py` carga Qwen3-8B, GPT-OSS-20B y DeepSeek-R1-Distill-Qwen-7B
+por turnos en una L4. Usa el paquete predictivo de referencia, los prompts
+en español y las revisiones de pesos fijadas en
+[`profile_prompt_v2.json`](../../configs/experiments/profile_prompt_v2.json).
+El ZIP predictivo debe estar disponible en la ruta fijada en ese archivo.
+Cada modelo usa su formato nativo de razonamiento. La imagen precarga el
+vocabulario de Harmony para GPT-OSS y comprueba su SHA-256. La compatibilidad
+de los tres modelos se comprueba con la prueba corta.
+[Procedimiento de vLLM para Harmony](https://docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html).
+
+| Modo | Borradores iniciales | Auditorías cruzadas | Auditorías sintéticas | Máximo de solicitudes |
+| --- | ---: | ---: | ---: | ---: |
+| `smoke` | 3 | 6 | 6 | 15 |
+| `pilot` | 30 | 60 | 90 | 300 |
+
+Los dos verificadores distintos del autor reciben el mismo borrador. En
+`smoke` cada modelo verifica también un control y su versión con un efecto
+local inventado. En `pilot` cada modelo verifica cinco controles y 25
+alteraciones de una sola oración. Por cada rechazo válido de un borrador
+natural, `pilot` admite una corrección y una nueva auditoría. Si el
+borrador incumple el contrato, ambas duplas conservan ese caso en su
+denominador y se omiten sus llamadas dependientes.
+
+Comprueba primero las entradas en un destino nuevo, desde `pdf2_credit_risk`:
+
+```bash
+PYTHONPATH=src python -B -m credit_xai.generation.profile_pilot \
+  --size smoke --output-dir experiments/runs/preflight_profile_867_v2
+```
+
+Prueba técnica en Modal, con uso de GPU:
+
+```bash
+/tmp/credit-xai-modal/bin/modal run deployments/modal/profile_pilot.py --size smoke
+```
+
+Tras comprobar los tres adaptadores y las salidas JSON, el comando para el
+piloto completo es:
+
+```bash
+/tmp/credit-xai-modal/bin/modal run deployments/modal/profile_pilot.py --size pilot
+```
+
+Cada modo escribe en un destino distinto (`profile_867_smoke_v2` y
+`profile_867_pilot_v2`, bajo `experiments/runs/`). Añade `--resume` con el
+mismo modo y destino para continuar una corrida interrumpida. El plan, el
+código, la evidencia y los prompts se comprueban antes de reanudar. Si la
+corrida se planificó con el módulo local y se quiere reutilizar su carpeta,
+indica `--output-dir` y `--resume`. La aplicación es efímera y el volumen de
+pesos `credit-xai-model-cache` se reutiliza entre corridas.
+
+- `inputs.json` guarda el plan, los hashes de código, la evidencia, los
+  prompts, los casos y sus etiquetas. Las etiquetas se usan localmente para
+  calcular las métricas.
+- `responses/` guarda cada mensaje, salida nativa, respuesta final, tokens,
+  tiempos y estado del contrato. Cada respuesta se guarda al recibirla.
+- `report.json` contiene precisión, recall, F1 conservador, cobertura de
+  decisión, exactitud y falsos positivos para los casos etiquetados, por
+  modelo verificador. El F1 incluye las abstenciones positivas en su
+  denominador. Los criterios sin positivos se muestran con F1 indefinido.
+  Para las seis duplas naturales se informa el estado inicial, las
+  correcciones intentadas y la decisión posterior. Esas decisiones
+  requieren anotación independiente para medir la calidad final.
+
+Los casos comparten un solo perfil. Las cifras describen este banco de
+desarrollo y los resultados de la prueba corta sirven para comprobar
+el funcionamiento del lanzador.
+
+### Resultado de la prueba corta
+
+La L4 cargó los tres modelos. Se guardaron 13 respuestas tras reanudar
+la corrida que alcanzó el límite local de 25 minutos. El borrador
+inválido de DeepSeek impidió dos de las seis verificaciones cruzadas.
+Qwen y GPT-OSS devolvieron borradores estructuralmente válidos. GPT-OSS
+aceptó el control limpio con el único dictamen válido de las diez
+verificaciones ejecutadas. Las otras nueve fueron abstenciones por
+incumplimiento del contrato o por agotar el límite de salida.
+
+Las respuestas guardadas sumaron 26,5 minutos de generación. Las cargas
+registradas sumaron 9,2 minutos contando cada llamada remota una vez.
+El tiempo transcurrido también incluyó construcción de la imagen, esperas
+de arranque y el trabajo interrumpido. Los archivos están en
+`experiments/runs/profile_867_smoke_v2/`. El piloto completo sigue pendiente.
