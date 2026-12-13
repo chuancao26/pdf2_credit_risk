@@ -24,3 +24,7 @@ __pycache__/
 
 # Archivos temporales de notebooks.
 .ipynb_checkpoints/
+
+
+# revision ciega
+tools
