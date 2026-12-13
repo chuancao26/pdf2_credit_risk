@@ -1,7 +1,0 @@
-{
-  "archive": "experiments/runs/global_qwen3_8b_verifier_dev_v1.zip",
-  "sha256": "3760349669afaa9c68d186518b770928e719ae3f6cf3d3f405b0b897fd81e541",
-  "bytes": 116450,
-  "n_files": 77,
-  "contains": "Full run, frozen inputs/gold, source snapshots, raw outputs, metrics, tables; no credentials or weights."
-}

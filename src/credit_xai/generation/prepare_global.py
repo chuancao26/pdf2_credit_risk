@@ -1,20 +1,15 @@
-"""Prepara evidencia y prompt global desde outputs existentes, sin inferencia.
+"""Carga evidencia SHAP global a partir de resultados predictivos existentes.
 
 No importa el modelo predictivo ni carga pickle/checkpoints. No llama a APIs.
 """
 
-import argparse
 import csv
 import hashlib
 import io
 import json
 import math
 from pathlib import Path
-from string import Template
 import zipfile
-
-ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_TEMPLATE = ROOT / "prompts/explainer/global_v1.txt"
 
 
 def number(value, name):
@@ -115,39 +110,3 @@ def load_evidence(source, top_k=5):
     finally:
         if archive is not None:
             archive.close()
-
-
-def build_prompt(evidence, template_path=DEFAULT_TEMPLATE):
-    template = Path(template_path).read_text(encoding="utf-8")
-    return Template(template).substitute(EVIDENCE_JSON=json.dumps(evidence, ensure_ascii=False, indent=2, allow_nan=False))
-
-
-def prepare(source, output, top_k=5, template_path=DEFAULT_TEMPLATE):
-    evidence = load_evidence(source, top_k)
-    prompt = build_prompt(evidence, template_path)
-    output = Path(output)
-    # Un directorio nuevo evita sustituir silenciosamente otro experimento.
-    output.mkdir(parents=True, exist_ok=False)
-    (output / "global_evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    (output / "explainer_prompt.txt").write_text(prompt, encoding="utf-8")
-    record = {"status": "prepared_without_inference", "scope": "global",
-              "predictive_run_id": evidence["provenance"]["predictive_run_id"],
-              "template_name": Path(template_path).name,
-              "template_sha256": hashlib.sha256(Path(template_path).read_bytes()).hexdigest(),
-              "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-              "top_k": top_k}
-    (output / "preparation.json").write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return record
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="ZIP predictivo o carpeta extraída")
-    parser.add_argument("--output", type=Path, required=True, help="Directorio nuevo de preparación")
-    parser.add_argument("--top-k", type=int, default=5)
-    args = parser.parse_args()
-    print(json.dumps(prepare(args.source, args.output, args.top_k), ensure_ascii=False, indent=2))
-
-
-if __name__ == "__main__":
-    main()

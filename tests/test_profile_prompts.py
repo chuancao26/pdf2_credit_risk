@@ -1,6 +1,5 @@
-"""Contratos v2 y preparación sin etiquetas/SHAP local; sin inferencia simulada como resultado real."""
+"""Preparación del perfil, inyección de prompts y contratos de salida."""
 
-import copy
 import json
 from pathlib import Path
 import sys
@@ -11,8 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from credit_xai.generation.experiment import sha256, write_json
 from credit_xai.generation.prepare_profile import load_profile, prepare
-from credit_xai.generation.profile_protocol import (PROFILE_DIMENSIONS, build_messages,
-    parse_profile_verdict, resolve, strict_json, validate_explanation)
+from credit_xai.generation.profile_protocol import (
+    build_messages, parse_explainer_output, parse_profile_verdict, strict_json,
+)
 
 
 class ProfilePromptsTest(unittest.TestCase):
@@ -31,28 +31,20 @@ class ProfilePromptsTest(unittest.TestCase):
             "perfil_cliente_real": {"PAY_0": -2, "LIMIT_BAL": 500},
             "shap_local": {"PAY_0": -.2, "LIMIT_BAL": .1}, "top_5_factores_impacto": [{"feature": "PAY_0", "shap_value": -.2}]})
         write_json(self.source / "umbral.json", {"threshold": .54, "criterio": "unit-test", "calibracion_probabilidades": False})
-        write_json(self.source / "contexto_explicacion.json", {"modelo": {"shap_expected_value": .9},
-            "estadisticas_poblacionales_train": {"tasa_base_default_pct": 90,
-              "numericas": {"LIMIT_BAL": {"p25": 50, "p50_mediana": 100, "p75": 200}}}})
         (self.source / "predicciones_test.csv").write_text("split,posicion_split,fila_fuente_0based,score_default,clase_predicha,threshold,target\ntest,0,8,0.12001234,0,0.54,1\n")
         self.rehash()
         self.evidence = load_profile(self.source, "profile.json", top_k=2)
-        self.draft = {"schema_version": "profile-explanation/2", "scope": "profile_global_context",
-            "checks_summary": [{"check": "scope", "status": "consistent", "evidence_paths": ["/scope"], "note": "UNIT TEST ONLY"}],
-            "narrative": "El perfil tiene un límite registrado de 500. No se explican impactos individuales.",
-            "limitations": ["No hay SHAP local."]}
+        self.draft = {
+            "cot": "La puntuación está por debajo del umbral.",
+            "narrative": "El modelo predijo la clase 0.",
+        }
 
     def rehash(self):
         write_json(self.source / "manifest.json", {p.name: {"sha256": sha256(p.read_bytes()), "bytes": p.stat().st_size}
                  for p in self.source.iterdir() if p.is_file() and p.name != "manifest.json"})
 
-    def verdict(self):
-        return {"schema_version": "profile-verification/2", "dimensions": {
-            d: {"status": "pass", "checked_claims": 1, "findings": [], "missing_evidence": []} for d in PROFILE_DIMENSIONS}}
-
     def test_profile_uses_precise_output_and_excludes_local_and_true_labels(self):
         self.assertEqual(self.evidence["prediction"]["score"], .12001234)
-        self.assertEqual(self.evidence["programmatic_checks"]["population_comparisons"]["LIMIT_BAL"]["relation"], "above_p75")
         def check(value):
             if isinstance(value, dict):
                 self.assertFalse(set(value) & {"shap_local", "top_5_factores_impacto", "clase_real", "target", "perfil_riesgo", "shap_expected_value"})
@@ -90,8 +82,8 @@ class ProfilePromptsTest(unittest.TestCase):
         for name, digest in record["files_sha256"].items():
             self.assertEqual(sha256((out/name).read_bytes()), digest)
         messages = json.loads((out / "explainer_qwen3_messages.json").read_text(encoding="utf-8"))
-        self.assertEqual((out / "explainer_instructions.txt").read_text(encoding="utf-8"),
-                         messages[0]["content"])
+        self.assertIn("los 2 primeros factores", messages[0]["content"])
+        self.assertIn("{XAI_CONTENT}", (out / "explainer_instructions.txt").read_text(encoding="utf-8"))
         with self.assertRaises(FileExistsError):
             prepare(self.source, "profile.json", out, 2)
 
@@ -100,75 +92,73 @@ class ProfilePromptsTest(unittest.TestCase):
         deepseek = build_messages("explainer", "deepseek_r1_distill", self.evidence)
         self.assertEqual([m["role"] for m in qwen], ["system", "user"])
         self.assertEqual([m["role"] for m in deepseek], ["user"])
-        payload = json.loads(qwen[1]["content"])
-        self.assertEqual(set(payload), {"evidence"})
-        evidence = payload["evidence"]
-        self.assertEqual(set(evidence), {"scope", "profile", "global", "prediction"})
+        evidence = json.loads(qwen[1]["content"].removeprefix("XAI Content\n"))
+        self.assertEqual(set(evidence), {"profile", "global", "prediction", "feature_dictionary"})
         self.assertEqual(evidence["profile"], {"values": self.evidence["profile"]["values"]})
         self.assertEqual(set(evidence["global"]), {"sample", "aggregation", "ranking"})
         self.assertEqual(evidence["global"]["ranking"], self.evidence["global"]["ranking"])
         self.assertEqual(evidence["prediction"], {
             "score": .12001234, "threshold": .54, "predicted_class": 0,
         })
-        self.assertIn("Crédito otorgado, incluido el crédito individual y suplementario familiar (NT$)",
-                      qwen[0]["content"])
-        self.assertIn("Explica los 2 primeros factores", qwen[0]["content"])
-        self.assertNotIn("{columnas}", qwen[0]["content"])
-        self.assertEqual(json.loads(deepseek[0]["content"].split("\n\nDATOS JSON:\n")[-1]), payload)
-        self.assertIn("razona paso a paso", qwen[0]["content"])
+        self.assertIn("Crédito otorgado", evidence["feature_dictionary"]["LIMIT_BAL"]["description"])
+        self.assertIn(qwen[1]["content"], deepseek[0]["content"])
+        self.assertIn("<think>...</think>", qwen[0]["content"])
         with self.assertRaisesRegex(ValueError, "zero-shot"):
             build_messages("explainer", "qwen3", self.evidence, self.draft)
 
-    def test_verifier_receives_only_evidence_and_structured_draft(self):
-        messages = build_messages("verifier", "gpt_oss", self.evidence, self.draft)
-        payload = json.loads(messages[1]["content"])
-        self.assertEqual(set(payload), {"evidence", "draft"})
-        self.assertIn("population_reference", payload["evidence"])
-        self.assertNotIn('"status":"pass"', messages[0]["content"])
+    def test_verifier_receives_common_evidence_and_separate_text_sections(self):
+        for family in ("qwen3", "gpt_oss", "deepseek_r1_distill"):
+            with self.subTest(family=family):
+                explainer = build_messages("explainer", family, self.evidence)
+                verifier = build_messages("verifier", family, self.evidence, self.draft)
+                evidence = explainer[-1]["content"].partition("XAI Content\n")[2].strip()
+                self.assertIn(
+                    f"XAI Content\n{evidence}\n\nCoT\n{self.draft['cot']}\n\n"
+                    f"Explanation\n{self.draft['narrative']}",
+                    verifier[-1]["content"],
+                )
 
-    def test_local_evidence_and_bad_draft_references_fail_before_inference(self):
+    def test_explanation_parsing_preserves_missing_cot_for_the_verifier(self):
+        narrative = self.draft["narrative"]
+        cot = self.draft["cot"]
+        self.assertEqual(parse_explainer_output(f"<think>{cot}</think>\n{narrative}"), self.draft)
+        self.assertEqual(parse_explainer_output(f"{cot}</think>\n{narrative}"), self.draft)
+        for output in (narrative, f"<think> </think>\n{narrative}"):
+            draft = parse_explainer_output(output)
+            messages = build_messages("verifier", "qwen3", self.evidence, draft)
+            self.assertIn(f"CoT\n\n\nExplanation\n{narrative}", messages[-1]["content"])
+            self.assertIn("MissingCoT", messages[0]["content"])
+        for output in ("", "<think>sin cierre", "<think>sin narrativa</think>"):
+            with self.assertRaises(ValueError):
+                parse_explainer_output(output)
+
+    def test_placeholders_inside_explanation_are_treated_as_data(self):
+        draft = {"cot": "{EXPLANATION}", "narrative": "{COT}"}
+        messages = build_messages("verifier", "qwen3", self.evidence, draft)
+        self.assertIn("CoT\n{EXPLANATION}\n\nExplanation\n{COT}", messages[-1]["content"])
+
+    def test_local_attributions_fail_before_building_messages(self):
         self.evidence["shap_local"] = {"PAY_0": .9}
         with self.assertRaisesRegex(ValueError, "exclusivamente"):
             build_messages("explainer", "qwen3", self.evidence)
-        del self.evidence["shap_local"]
-        self.draft["checks_summary"][0]["evidence_paths"] = ["/clase_real"]
-        with self.assertRaisesRegex(ValueError, "inexistente"):
-            validate_explanation(self.draft, self.evidence)
 
-    def test_pointer_escaping_and_nonjson_outputs(self):
-        self.assertEqual(resolve({"a/b": {"~key": [4]}}, "/a~1b/~0key/0"), 4)
-        for pointer in ["/a~2b", "/missing", "https://example.com"]:
-            with self.assertRaises(ValueError):
-                resolve({}, pointer)
+    def test_rejects_duplicate_keys_and_nonjson_outputs(self):
         for raw in ['{"a":1,"a":2}', '{"a":NaN}', '{} extra', '```json\n{}\n```']:
             with self.assertRaises(ValueError):
                 strict_json(raw)
 
-    def test_verdict_derived_locally_and_abstention_not_acceptance(self):
-        v = self.verdict()
-        self.assertEqual(parse_profile_verdict(json.dumps(v), self.draft, self.evidence)["decision"], "accept")
-        v["dimensions"]["grounding"].update(status="insufficient_evidence", missing_evidence=["Definición no suministrada"])
-        self.assertEqual(parse_profile_verdict(json.dumps(v), self.draft, self.evidence)["decision"], "undetermined")
-        v["decision"] = "accept"
-        with self.assertRaisesRegex(ValueError, "Contrato"):
-            parse_profile_verdict(json.dumps(v), self.draft, self.evidence)
-
-    def test_pass_without_reported_checks_is_invalid(self):
-        v = self.verdict()
-        v["dimensions"]["numeric_accuracy"]["checked_claims"] = 0
-        with self.assertRaisesRegex(ValueError, "comprobación declarada"):
-            parse_profile_verdict(json.dumps(v), self.draft, self.evidence)
-
-    def test_wrong_quotes_paths_and_inconsistent_status_rejected(self):
-        finding = {"draft_path": "/narrative", "quote": "un límite registrado de 500", "evidence_paths": ["/profile/values/LIMIT_BAL"],
-                   "reason": "SIMULATED finding", "correction": "SIMULATED correction"}
-        v = self.verdict()
-        v["dimensions"]["numeric_accuracy"].update(status="fail", findings=[finding])
-        self.assertEqual(parse_profile_verdict(json.dumps(v), self.draft, self.evidence)["decision"], "reject")
-        for change in [{"quote": "not in draft"}, {"evidence_paths": ["/invented"]}, {"draft_path": "/limitations"}]:
-            changed = copy.deepcopy(v); changed["dimensions"]["numeric_accuracy"]["findings"][0].update(change)
-            with self.assertRaises(ValueError):
-                parse_profile_verdict(json.dumps(changed), self.draft, self.evidence)
+    def test_verdict_contract(self):
+        accepted = {"confidence": .95, "verdict": "accept", "justification": "Coincide con la evidencia.",
+                    "error type": "None"}
+        self.assertEqual(parse_profile_verdict(json.dumps(accepted)), accepted)
+        missing = {**accepted, "verdict": "reject", "error type": "MissingCoT",
+                   "justification": "La sección CoT está vacía."}
+        self.assertEqual(parse_profile_verdict(json.dumps(missing)), missing)
+        for change in ({"confidence": True}, {"confidence": 1.01}, {"confidence": "0.8"},
+                       {"verdict": "undetermined"}, {"verdict": "reject"},
+                       {"error type": "MissingCoT"}, {"justification": ""}, {"extra": None}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                parse_profile_verdict(json.dumps(accepted | change))
 
 
 if __name__ == "__main__":

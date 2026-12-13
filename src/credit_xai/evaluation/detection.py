@@ -1,8 +1,6 @@
-"""Clase positiva = texto con error; las abstenciones permanecen en denominadores."""
+"""Métricas binarias que contabilizan las abstenciones."""
 
 from collections import Counter
-
-from credit_xai.verification.schema import DIMENSIONS
 
 
 def divide(a, b):
@@ -30,32 +28,3 @@ def binary_metrics(pairs):
             "strict_accuracy": divide(tp + tn, n),
             "selective_accuracy": divide(tp + tn, tp + tn + fp + fn),
             "f1_conservative": divide(2 * tp, 2 * tp + fp + fn + counts["abstain_positive"])}
-
-
-def report(labels, verdicts, dimensions=DIMENSIONS, template_description="dos plantillas"):
-    if set(labels) - set(verdicts):
-        raise ValueError("Faltan predicciones: no se deben omitir casos del denominador")
-    def predicted(case_id, dimension=None):
-        result = verdicts[case_id]
-        if result.get("validation_status") != "valid":
-            return None
-        status = result["verdict"]["dimensions"][dimension]["status"] if dimension else result["verdict"]["decision"]
-        if status in {"fail", "reject"}:
-            return True
-        if status in {"pass", "accept"}:
-            return False
-        return None
-    overall = binary_metrics([(label["has_error"], predicted(key)) for key, label in labels.items()])
-    per_dimension = {d: binary_metrics([(label["dimensions"][d], predicted(key, d)) for key, label in labels.items()])
-                     for d in dimensions}
-    types = {}
-    for kind in sorted({label["mutation"] for label in labels.values()}):
-        types[kind] = binary_metrics([(label["has_error"], predicted(key)) for key, label in labels.items() if label["mutation"] == kind])
-    exact = sum(verdicts[k].get("validation_status") == "valid" and all(
-        predicted(k, d) is label["dimensions"][d] for d in dimensions) for k, label in labels.items())
-    return {"positive_class": "narrative_contains_error", "overall": overall, "dimensions": per_dimension,
-            "by_mutation": types, "exact_dimension_match_all_cases": divide(exact, len(labels)),
-            "invalid_outputs": sum(verdicts[k].get("validation_status") != "valid" for k in labels),
-            "note": "Abstenciones/JSON inválidos cuentan como casos no resueltos, nunca como aceptación. "
-                    "Recall incluye todos los errores; strict_accuracy incluye todos los casos. "
-                    f"Sin intervalos: casos dependientes de {template_description}."}

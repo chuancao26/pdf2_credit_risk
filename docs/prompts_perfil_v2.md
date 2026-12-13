@@ -1,104 +1,44 @@
-# Prompts v2: perfil de usuario con contexto SHAP global
+# Explicación y verificación con contexto SHAP global
 
-## Alcance acordado y estado
+## Evidencia compartida
 
-Se preparan narrativas sobre los datos registrados de un perfil, la salida del
-modelo y su contexto de importancia global. El usuario confirmó expresamente
-**solo perfil y SHAP global, sin explicar causas de su puntuación**. No se usan
-SHAP locales, signos individuales, reconstrucción aditiva ni etiquetas reales.
-Por tanto, el producto es un informe contextual del perfil y del modelo; no es
-una explicación de las contribuciones a esa predicción individual.
+La preparación lee los artefactos predictivos, comprueba sus hashes y vincula
+la fila de prueba con el perfil exportado. Usa la puntuación y el umbral
+originales del CSV y comprueba que la clase concuerde con la regla de decisión.
+Las magnitudes SHAP provienen del archivo de mayor precisión disponible y el
+ranking incluye el tamaño de la muestra y los empates. El glosario define
+las variables, unidades y códigos de la base. Las etiquetas exportadas se
+conservan y los códigos sin definición se presentan como valores registrados.
 
-Los prompts, los contratos y el lanzador cruzado están implementados y
-comprobados localmente. La prueba de GPU se hace mediante
-[`deployments/modal/profile_pilot.py`](../deployments/modal/README.md#piloto-cruzado-del-perfil-867-v2).
+El ranking describe la magnitud media absoluta de los aportes SHAP en la
+muestra de prueba. El perfil aporta el valor registrado de cada variable.
+La narrativa distingue estos hechos de los efectos individuales y causales.
 
-## Cambios de los prompts
+## Contrato de los agentes
 
-| Parte | Versión global v1 | Perfil v2 |
-| --- | --- | --- |
-| Entrada | Ranking global y muestra | Perfil, SHAP global y predicción en JSON. Definiciones de columnas en el texto de las instrucciones del Explicador. |
-| Explainer | Solo narrativa, thinking desactivado | Zero-shot CoT solicitado, razonamiento nativo y respuesta final separados |
-| Respuesta final | Texto libre | Resumen auditable de comprobaciones, narrativa y límites |
-| Verifier | Cuatro dimensiones, plantilla ejemplificada en pass | Meta-instrucción de auditoría con seis criterios, sin veredicto predeterminado |
-| Hallazgos | Cita y motivo | Campo del borrador, cita, rutas de evidencia, motivo y corrección propuesta |
-| Evidencia insuficiente | not_assessable | insufficient_evidence con datos faltantes explícitos |
-| Decisión | Derivada por programa | También derivada por programa; nunca equivale a certificación bancaria |
+1. El [Explicador](../prompts/explainer/profile_v2.txt) recibe las
+   instrucciones y la evidencia inyectada en `XAI Content`. Aplica
+   *zero-shot CoT* y escribe su razonamiento entre `<think>` y `</think>`,
+   seguido de la narrativa en español. Explica la clasificación y los
+   factores globales seleccionados usando los valores del cliente.
+2. `parse_explainer_output` separa el texto en `cot` y `narrative`.
+   Una narrativa con CoT vacío llega al Verificador como un caso verificable.
+   Si falta la narrativa o hay una etiqueta de apertura sin cierre, la salida
+   se considera incompleta.
+3. El [Verificador](../prompts/verifier/profile_v2.txt) recibe la misma
+   evidencia y los textos inyectados en `CoT` y `Explanation`. Comprueba
+   ambos contra la evidencia y emite un objeto JSON con `confidence`,
+   `verdict`, `justification` y `error type`. La ausencia de CoT corresponde
+   a un rechazo por `MissingCoT`. El veredicto de aceptación usa `None`.
+4. `parse_profile_verdict` valida el formato y la coherencia entre el veredicto
+   y el tipo de error. La justificación documenta por qué el Verificador
+   llegó a su decisión.
 
-El [Explainer](../prompts/explainer/profile_v2.txt) separa tres capas: hechos del
-perfil, salidas del predictor y estadísticas globales. Puede informar que una
-variable es globalmente importante y describir su valor en el perfil; debe evitar
-concluir que ese valor incrementó o redujo el score del usuario.
+El procedimiento se inspira en el [artículo de Mermigkis et al.](https://arxiv.org/html/2604.12543v1#S2)
+y adapta la verificación al ranking global y a la predicción del modelo de
+riesgo crediticio.
 
-El [Verifier](../prompts/verifier/profile_v2.txt) distribuye la auditoría entre
-cifras, fidelidad de atribuciones globales, cobertura, sustento de afirmaciones,
-coherencia del resumen y cumplimiento del alcance. El resumen del Explicador no
-es evidencia independiente. Los estados, citas y rutas son validados por código;
-la validación estructural no prueba que el diagnóstico sea correcto.
-
-## Revisión para el piloto cruzado
-
-La sección II del [artículo de Mermigkis et al.](https://arxiv.org/html/2604.12543v1)
-guía la generación sin ejemplos, el procedimiento de auditoría y la preparación de
-hallazgos para la corrección. Su plantilla SHAP publicada para ACS Income describe
-importancias medias absolutas y después pide explicar la predicción individual.
-Aquí el Explicador vincula valores registrados y posiciones globales como contexto
-descriptivo. La narrativa incluye score, umbral, clase, muestra, variables exigidas
-y límites de interpretación. El Explicador recibe la fila del perfil, el
-ranking y una predicción con puntuación, umbral y clase predicha. El texto de
-las instrucciones da el número de factores que debe explicar a partir del
-ranking ordenado. Los números viajan con la precisión del artefacto. El texto
-redondea al presentar y conserva más decimales cuando hace falta distinguirlos.
-
-La asignación de errores sigue el criterio más específico. Una magnitud SHAP
-incorrecta se etiqueta como exactitud numérica, una posición incorrecta como
-fidelidad de atribuciones y una atribución individual inferida del ranking global
-como incumplimiento del alcance. Una omisión de contenido obligatorio queda en
-cobertura. El contrato rechaza `pass` si `checked_claims` vale cero. Esa cifra
-recoge las comprobaciones declaradas por el Verificador y requiere evaluación
-independiente para determinar si fueron correctas.
-
-Ambos prompts y el texto visible para el analista están en español. Las claves,
-estados e identificadores técnicos conservan su forma original para mantener
-estable el contrato. El Verificador revisa el idioma de la narrativa como parte
-del alcance. Se usará el mismo idioma en todas las duplas del piloto.
-
-El meta-prompt dirige un procedimiento de auditoría y genera hallazgos
-estructurados. Ante un rechazo válido en el piloto completo, el Explicador
-original recibe junto con esos hallazgos el borrador y la evidencia. Puede
-corregirlo una vez y el mismo Verificador revisa esa versión.
-
-## Zero-shot y CoT
-
-No hay demostraciones resueltas en el prompt del Explicador. Una definición de
-campos o una referencia JSON Pointer no es un ejemplo de explicación resuelta.
-Qwen usa `enable_thinking=true` y se le pide razonar paso a paso antes de
-redactar. El adaptador guarda la salida nativa y la respuesta final por
-separado. Una ejecución truncada, sin respuesta final o sin razonamiento
-nativo se registra como fallo de protocolo.
-
-`checks_summary` es una síntesis verificable que recibe el Verifier; no sustituye
-el registro del razonamiento nativo ni prueba que ese texto revele fielmente el
-proceso interno. La narrativa que leerá el analista se obtiene de `narrative`.
-
-## Modelos y entorno
-
-La [configuración](../configs/experiments/profile_prompt_v2.json) fija una
-revisión de pesos por modelo. Los tres cumplen ambos roles con cruces:
-
-- **Qwen3-8B:** misma revisión de pesos que el piloto v1,
-  BF16, thinking activado, temperatura 0.6, top-p 0.95 y top-k 20.
-- **DeepSeek-R1-Distill-Qwen-7B:** basado en Qwen2.5, instrucciones enteramente
-  en user, temperatura 0.6 y top-p 0.95.
-- **GPT-OSS-20B:** cuantización nativa MXFP4, formato Harmony, esfuerzo de
-  razonamiento medium, temperatura 1 y top-p 1.
-
-Se usa vLLM 0.11.0 y una L4 con carga secuencial de los modelos. La prueba corta
-comprueba la compatibilidad en GPU, incluido el backend MXFP4 de GPT-OSS. El
-límite de 4,096 tokens por llamada incluye razonamiento y respuesta final.
-Se comprueba entrada más salida contra el contexto de 16,384 tokens.
-
-## Preparación de un perfil real, sin GPU ni red
+## Preparación local de los mensajes
 
 Desde `pdf2_credit_risk`:
 
@@ -106,62 +46,81 @@ Desde `pdf2_credit_risk`:
 PYTHONPATH=src python -B -m credit_xai.generation.prepare_profile \
   --source artifacts/predictive/20261120T152513_489187Z/20261120T152513_489187Z.zip \
   --profile-file cliente_riesgo_medio_idx867_xai.json \
-  --output data/evidence/profile_global_v2_idx867_review2
+  --output data/evidence/profile_867_prompt_review
 ```
 
-El destino debe ser nuevo. La preparación revisa hashes de entradas, vincula la
-fila del perfil con su predicción test y utiliza el score del CSV, con más
-precisión que el JSON redondeado. Comprueba clasificación por `score >= umbral`
-y calcula comparaciones descriptivas con cuartiles de train; no estima un
-percentil exacto. No reentrena el modelo ni recalcula SHAP.
+La preparación escribe la evidencia, las plantillas, los mensajes renderizados
+del Explicador y un manifiesto de hashes en un destino nuevo. El mensaje
+del Verificador se ensambla con `build_messages` cuando están disponibles
+la narrativa y el CoT.
 
-El paquete contiene:
+## Comprobación local con DeepSeek API
 
-- `evidence.json`: evidencia que se guarda localmente. Incluye las
-  referencias poblacionales que usa el banco sintético.
-- `explainer_instructions.txt`: instrucciones renderizadas con el glosario y
-  el número de factores seleccionados.
-- `verifier_instructions.txt`: copia exacta de las instrucciones de auditoría.
-- `explainer_*_messages.json`: mensajes completos de los tres modelos para
-  revisión local.
-- `model_plan.json` y `preparation.json`: plan, procedencia y hashes.
-
-En las duplas, el mensaje del Verificador se construye con la evidencia y el
-borrador inicial de la generación correspondiente. Para el banco sintético se
-usa el mismo contrato con las redacciones de control o sus variantes.
-
-El glosario usa los meses, importes y categorías que documenta la ficha de UCI.
-Los estados de pago 0 y −2 se presentan como códigos registrados, ya que la
-fuente no les asigna significado. Para el nivel educativo, los valores 5 y 6
-se presentan como desconocidos según la convención del proyecto. Las etiquetas
-exportadas se conservan. La puntuación se presenta como salida no calibrada y el
-umbral como regla de clasificación del predictor.
-[Ficha de datos de UCI](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients).
-
-## Evaluación y comprobaciones
-
-Los contratos v2 tienen seis dimensiones y una entrada distinta de v1. El
-benchmark v2 contiene cinco controles y 25 mutaciones de una sola oración.
-Incluye datos de perfil, relación con el umbral, ranking global, comparaciones
-poblacionales y falsas atribuciones individuales. Las etiquetas se guardan
-localmente y quedan fuera de las solicitudes de inferencia.
-
-Se conservan los fallos anteriores como referencia de desarrollo. La selección
-de modelo/prompt se hará en desarrollo y luego se fijará antes de la evaluación
-reservada. No se afirmará que una mejora se debe solamente al tamaño del modelo
-si cambian a la vez el prompt, el contrato o la evidencia.
+Desde `pdf2_credit_risk`, en Bash, introduce la clave creada en la
+[plataforma de DeepSeek](https://platform.deepseek.com/api_keys) cuando la terminal
+la pida. La clave queda en la variable de entorno de esa sesión.
 
 ```bash
-python -B -m unittest discover -s tests -p 'test_profile*.py' -v
+read -rsp 'Clave de DeepSeek: ' DEEPSEEK_API_KEY
+printf '\n'
+export DEEPSEEK_API_KEY
+PYTHONPATH=src python3 -B -m credit_xai.generation.deepseek_profile run \
+  --output-dir experiments/runs/deepseek_profile_867_local
 ```
 
-Las pruebas revisan integridad, pertenencia del perfil a la corrida, exclusión de
-SHAP local/clase real, precisión del score, roles de mensajes, citas, referencias
-y estados. No generan métricas científicas ni prueban calidad de los LLMs.
+El proceso local carga el perfil 867 y llama a `deepseek-flash` en ambos roles,
+con razonamiento activado. La evidencia y el texto se envían a la API de
+DeepSeek. Hace diez ciclos y hasta veinte solicitudes. Una explicación sin
+narrativa queda registrada como inválida y se omite su verificación. Si hay
+narrativa con CoT vacío, se envía al Verificador. Para continuar una corrida
+interrumpida, repite el comando con `--resume` y la misma configuración.
+Las respuestas recibidas se guardan una a una. La salida del Explicador guarda
+las etiquetas `<think>` alrededor del razonamiento devuelto por la API.
+[API de DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) ·
+[Modo de razonamiento](https://api-docs.deepseek.com/guides/thinking_mode/)
 
-## Fuentes de configuración
+`metrics.json` resume validez de respuestas, cobertura de decisión,
+aceptaciones, rechazos, tiempos y tokens. Para medir detección, revisa
+`review.json`, que contiene la evidencia, el CoT y las narrativas sin sus
+veredictos. Sustituye cada `null` de `expected_error_type` por `"None"` si
+el caso es correcto o por el tipo de error principal si detectas uno.
+Después ejecuta:
 
-- [Qwen3-8B: thinking y parámetros recomendados](https://huggingface.co/Qwen/Qwen3-8B).
-- [DeepSeek-R1-Distill-Qwen-7B: recomendaciones de uso](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B).
-- [GPT-OSS-20B: Harmony y MXFP4](https://huggingface.co/openai/gpt-oss-20b).
-- [Receta oficial de vLLM para GPT-OSS](https://docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html).
+```bash
+PYTHONPATH=src python3 -B -m credit_xai.generation.deepseek_profile score \
+  --output-dir experiments/runs/deepseek_profile_867_local
+```
+
+`detection_metrics.json` contiene la matriz de confusión, precisión, recall,
+F1 conservador, falsos positivos, cobertura y aciertos por tipo. Las salidas
+inválidas del Verificador se registran como abstenciones. Las explicaciones sin
+narrativa figuran como ciclos sin caso auditable. La evaluación usa
+repeticiones de un perfil y un modelo en ambos roles.
+
+## Prueba local con entradas sintéticas
+
+El [archivo de variantes del perfil 867](../configs/experiments/profile_867_synthetic_inputs.json)
+documenta diez alteraciones con sus valores originales y modificados. Cada
+variante parte del perfil original. Los intercambios modifican una pareja de
+posiciones y las omisiones retiran un valor de un factor exigido.
+
+Con la clave de DeepSeek cargada, ejecuta:
+
+```bash
+PYTHONPATH=src python3 -B -m credit_xai.generation.deepseek_profile run \
+  --runs 20 --synthetic-inputs configs/experiments/profile_867_synthetic_inputs.json \
+  --output-dir experiments/runs/deepseek_profile_867_synthetic_20
+```
+
+El orden mezcla diez entradas originales y diez alteradas de forma reproducible.
+El Explicador recibe la entrada de cada caso. El Verificador siempre recibe la
+evidencia original, el CoT y la narrativa. La categoría que busca inducir cada
+mutación se guarda en `inputs.json` para el análisis local. El archivo
+`review.json` conserva la revisión ciega a la condición y al veredicto.
+
+Al etiquetar, evalúa el CoT y la narrativa realmente generados contra la
+evidencia original. Una entrada alterada puede terminar con el error buscado,
+con un error diferente o con una explicación correcta. Aplica `score` a la
+nueva carpeta cuando hayas completado las etiquetas de referencia. El reporte
+distingue los resultados observados de la categoría buscada por cada mutación.
+`MissingCoT` se evalúa con un CoT ausente en la salida del Explicador.

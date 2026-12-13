@@ -1,111 +1,19 @@
 # Riesgo crediticio y evaluación de narrativas XAI
 
-**Piloto cruzado v2.** Usa el perfil 867 con contexto SHAP global y compara
-Qwen3-8B, GPT-OSS-20B y DeepSeek-R1-Distill-Qwen-7B en ambos roles. Están
-disponibles los [prompts y criterios](docs/prompts_perfil_v2.md) y el
-[lanzador de Modal](deployments/modal/README.md#piloto-cruzado-del-perfil-867-v2).
-La prueba técnica en GPU confirmó la carga de los tres modelos y reveló fallos
-en los contratos de salida. Las secciones siguientes describen el piloto global
-v1.
+El FT-Transformer estima el riesgo de incumplimiento. El flujo explicativo usa
+la predicción, los valores del perfil y la importancia SHAP global para generar
+una narrativa en español. En el [experimento cruzado del perfil 867](deployments/modal/profile_867.md),
+cada modelo actuó como Explicador y como Verificador de las explicaciones de
+los otros dos.
 
-El proyecto se organiza para evaluar duplas Explicador–Verificador, errores
-sintéticos y correcciones de narrativas basadas en la importancia SHAP global.
-Se conserva el modelo predictivo y se utilizan sus outputs existentes. La
-preparación global y el ejecutor del Explicador están disponibles. El piloto de
-Modal genera tres narrativas. Está implementado un primer Verificador, un
-baseline de reglas y un benchmark de desarrollo con errores controlados.
+## Flujos de trabajo
 
-## Estructura de trabajo
-
-```text
-pdf2_credit_risk/
-├── configs/                 # Modelos y protocolos experimentales
-├── prompts/                 # Explicador, Verificador y corrección
-├── src/credit_xai/          # Preparación y registro de generaciones; módulos futuros
-├── deployments/modal/      # Piloto efímero Qwen3-8B
-├── data/
-│   ├── evidence/            # Evidencia global vinculada al modelo predictivo
-│   └── benchmarks/
-│       ├── development/     # Casos para desarrollar prompts y controles
-│       └── evaluation/      # Casos reservados para evaluación final
-├── experiments/
-│   ├── templates/run/       # Estructura de una ejecución explicativa
-│   └── runs/                # Ejecuciones nuevas, excluidas de Git
-├── reports/                 # Tablas, figuras y ejemplos seleccionados
-├── artifacts/predictive/    # Paquetes predictivos de referencia
-├── legacy/exploratory/      # Artefactos y narrativas exploratorias anteriores
-├── notebooks/              # Notebook de Colab existente
-├── docs/                   # Organización y registro de movimientos
-├── tests/                  # Pruebas existentes y futuras
-├── model.py                # Pipeline predictivo actual
-├── baseline.py             # Comparación predictiva actual
-├── orquestador_xai.py       # Orquestador DeepSeek actual
-└── evidence.py             # Registro y empaquetado actual
-```
-
-Lee [docs/estructura.md](docs/estructura.md) para conocer el recorrido de los
-datos, la plantilla de ejecución y los límites de esta reorganización.
-
-## Preparar una narrativa global sin ejecutar un LLM
-
-Desde la raíz del repositorio:
-
-```bash
-PYTHONPATH=src python -m credit_xai.generation.prepare_global \
-  --source artifacts/predictive/20261120T152513_489187Z/20261120T152513_489187Z.zip \
-  --output data/evidence/global_reference_v1 \
-  --top-k 5
-```
-
-El comando lee los outputs directamente del ZIP (o de una carpeta extraída),
-comprueba sus hashes si hay manifiesto y utiliza el CSV global con precisión
-completa cuando está disponible. No carga los pesos ni recalcula SHAP.
-El directorio de salida debe ser nuevo para evitar sobrescribir otra preparación.
-
-Produce `global_evidence.json`, `explainer_prompt.txt` y `preparation.json`.
-Todavía no genera texto mediante un LLM ni consume Modal/API. La plantilla está
-en [prompts/explainer/global_v1.txt](prompts/explainer/global_v1.txt).
-La entrada contiene el ranking completo y selecciona cinco factores para el
-texto por defecto, incluyendo empates en el límite. Se excluyen perfiles,
-umbrales locales, etiquetas de clientes y promedios SHAP con signo.
-
-La narrativa se limitará a importancia global: no interpretará efectos de
-valores altos/bajos ni causalidad. Las repeticiones sobre un mismo ranking
-permitirán estudiar variabilidad de generación, no equivaldrán a nuevos clientes.
-
-Pruebas sin dependencias científicas ni inferencia:
-
-```bash
-python -B -m unittest discover -s tests -p test_global_narrative.py -v
-```
-
-## Generar narrativas con Qwen3-8B en Modal
-
-El piloto usa la evidencia global anterior y conserva por separado cada
-repetición, la configuración, el uso de tokens y los tiempos. Se ejecuta una
-sola L4 y no se publica un servicio permanente. Lee
-[deployments/modal/README.md](deployments/modal/README.md) para instalar el SDK,
-comprobar la preparación sin gasto y ejecutar o reanudar las tres generaciones.
-
-Las narrativas generadas no se consideran verificadas. El modelo predictivo,
-sus pesos y las atribuciones SHAP no cambian al ejecutar este piloto.
-
-## Verificar narrativas y medir detección de errores
-
-El [protocolo de desarrollo](docs/validacion_narrativas.md) define cuatro
-dimensiones: cifras, ranking, cobertura y sustento. Incluye 20 casos con etiquetas
-conocidas, separadas de las entradas del Verifier, y comprobaciones independientes
-mediante reglas parciales. Qwen3-8B realiza una revisión posterior en Modal.
-Se guardan respuestas originales, errores de formato, abstenciones y métricas de
-detección. Las tres narrativas naturales se revisan aparte, sin atribuirles una
-etiqueta de verdad a partir de la aceptación del propio Verifier.
-
-Las tablas de este piloto pertenecen a desarrollo; la evaluación reservada y
-las iteraciones de corrección todavía no se han implementado.
-
-Los scripts se mantienen en la raíz para conservar las rutas utilizadas por el
-notebook y por `evidence.py`. La extracción a módulos de `src/credit_xai/` se hará
-en la siguiente etapa. El notebook está en [notebooks/tesis.ipynb](notebooks/tesis.ipynb).
+- [Experimento cruzado en Modal](deployments/modal/profile_867.md) para preparar
+  el plan, verificar la corrida y reconstruir los resultados.
+- [Preparación del perfil y comprobación con DeepSeek por API](docs/prompts_perfil_v2.md)
+  para consultar el contrato de los agentes o ejecutar el flujo local.
+- [Organización del proyecto](docs/estructura.md) para localizar la evidencia
+  predictiva, los resultados y el material de respaldo.
 
 ## Pipeline predictivo y explicativo existente
 

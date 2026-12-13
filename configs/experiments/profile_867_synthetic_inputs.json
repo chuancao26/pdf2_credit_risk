@@ -1,0 +1,90 @@
+{
+  "schema_version": "profile-synthetic-inputs/1",
+  "profile_test_position": 867,
+  "cases": [
+    {
+      "id": "swap_top_pay0_limit",
+      "target_error_type": "SwapTopFeature",
+      "description": "Intercambia PAY_0 y LIMIT_BAL entre los puestos 1 y 2.",
+      "changes": [
+        {"path": ["global", "ranking", 0, "feature"], "before": "PAY_0", "after": "LIMIT_BAL"},
+        {"path": ["global", "ranking", 1, "feature"], "before": "LIMIT_BAL", "after": "PAY_0"}
+      ]
+    },
+    {
+      "id": "swap_top_pay0_pay_amt1",
+      "target_error_type": "SwapTopFeature",
+      "description": "Intercambia PAY_0 y PAY_AMT1 entre los puestos 1 y 3.",
+      "changes": [
+        {"path": ["global", "ranking", 0, "feature"], "before": "PAY_0", "after": "PAY_AMT1"},
+        {"path": ["global", "ranking", 2, "feature"], "before": "PAY_AMT1", "after": "PAY_0"}
+      ]
+    },
+    {
+      "id": "swap_minor_pay_amt1_pay2",
+      "target_error_type": "SwapMinorFeature",
+      "description": "Intercambia PAY_AMT1 y PAY_2 entre los puestos 3 y 4.",
+      "changes": [
+        {"path": ["global", "ranking", 2, "feature"], "before": "PAY_AMT1", "after": "PAY_2"},
+        {"path": ["global", "ranking", 3, "feature"], "before": "PAY_2", "after": "PAY_AMT1"}
+      ]
+    },
+    {
+      "id": "swap_minor_pay2_bill_amt1",
+      "target_error_type": "SwapMinorFeature",
+      "description": "Intercambia PAY_2 y BILL_AMT1 entre los puestos 4 y 5.",
+      "changes": [
+        {"path": ["global", "ranking", 3, "feature"], "before": "PAY_2", "after": "BILL_AMT1"},
+        {"path": ["global", "ranking", 4, "feature"], "before": "BILL_AMT1", "after": "PAY_2"}
+      ]
+    },
+    {
+      "id": "negate_by_threshold",
+      "target_error_type": "NegateRelation",
+      "description": "Baja el umbral a 0,25 para invertir la relación con la puntuación. Conserva la clase registrada para observar cómo trata la inconsistencia el Explicador.",
+      "changes": [
+        {"path": ["prediction", "threshold"], "before": 0.5400000000000001, "after": 0.25}
+      ]
+    },
+    {
+      "id": "negate_by_score",
+      "target_error_type": "NegateRelation",
+      "description": "Sube la puntuación a 0,62 para invertir la relación con el umbral. Conserva la clase registrada para observar cómo trata la inconsistencia el Explicador.",
+      "changes": [
+        {"path": ["prediction", "score"], "before": 0.36371028, "after": 0.62}
+      ]
+    },
+    {
+      "id": "omit_limit_value",
+      "target_error_type": "OmitFeature",
+      "description": "Quita el valor de LIMIT_BAL del perfil. Conserva su posición, magnitud SHAP y definición.",
+      "changes": [
+        {"path": ["profile", "values", "LIMIT_BAL"], "before": 50000.0}
+      ]
+    },
+    {
+      "id": "omit_pay_amt1_value",
+      "target_error_type": "OmitFeature",
+      "description": "Quita el valor de PAY_AMT1 del perfil. Conserva su posición, magnitud SHAP y definición.",
+      "changes": [
+        {"path": ["profile", "values", "PAY_AMT1"], "before": 2321.0}
+      ]
+    },
+    {
+      "id": "hallucinate_credit_limit",
+      "target_error_type": "InsertHallucination",
+      "description": "Cambia el límite de crédito registrado de 50 000 a 55 000 NT$.",
+      "changes": [
+        {"path": ["profile", "values", "LIMIT_BAL"], "before": 50000.0, "after": 55000.0}
+      ]
+    },
+    {
+      "id": "hallucinate_payment_status",
+      "target_error_type": "InsertHallucination",
+      "description": "Cambia el código 0 de PAY_2 al código 2, que en el glosario corresponde a dos meses de atraso.",
+      "changes": [
+        {"path": ["profile", "values", "PAY_2"], "before": 0, "after": 2}
+      ]
+    }
+  ]
+}

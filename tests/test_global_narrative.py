@@ -8,7 +8,7 @@ import unittest
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from credit_xai.generation.prepare_global import load_evidence, prepare
+from credit_xai.generation.prepare_global import load_evidence
 
 
 class GlobalNarrativeTest(unittest.TestCase):
@@ -29,22 +29,17 @@ class GlobalNarrativeTest(unittest.TestCase):
         (source / "manifest.json").write_text(json.dumps(manifest))
         return source
 
-    def test_preparation_preserves_source_and_excludes_local_fields(self):
+    def test_loading_preserves_source_and_excludes_local_fields(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = self.source(root)
             before = {p.name: p.read_bytes() for p in source.iterdir()}
-            record = prepare(source, root / "prepared", top_k=2)
-            evidence = json.loads((root / "prepared/global_evidence.json").read_text())
+            evidence = load_evidence(source, top_k=2)
             self.assertTrue(evidence["provenance"]["manifest_verified_for_inputs"])
-            self.assertEqual(record["status"], "prepared_without_inference")
             self.assertNotIn("threshold_clasificacion", evidence)
             self.assertNotIn("importancia_global_promedio_con_signo", evidence)
             self.assertNotIn("clase_real", evidence)
-            self.assertIn("EVIDENCIA GLOBAL:", (root / "prepared/explainer_prompt.txt").read_text())
             self.assertEqual(before, {p.name: p.read_bytes() for p in source.iterdir()})
-            with self.assertRaises(FileExistsError):
-                prepare(source, root / "prepared", top_k=2)
 
     def test_csv_retains_precision_and_orders_before_rounding(self):
         with tempfile.TemporaryDirectory() as temp:

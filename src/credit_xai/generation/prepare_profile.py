@@ -10,7 +10,7 @@ import zipfile
 
 from credit_xai.generation.experiment import sha256, write_json
 from credit_xai.generation.prepare_global import load_evidence
-from credit_xai.generation.profile_protocol import build_messages, render_explainer_instructions
+from credit_xai.generation.profile_protocol import build_messages
 
 ROOT = Path(__file__).resolve().parents[3]
 MONTHS = ("septiembre", "agosto", "julio", "junio", "mayo", "abril")
@@ -60,7 +60,7 @@ def load_profile(source, profile_file, top_k=5):
     source = Path(source)
     archive = None if source.is_dir() else zipfile.ZipFile(source)
     read = (lambda name: (source / name).read_bytes()) if archive is None else archive.read
-    names = [profile_file, "contexto_explicacion.json", "predicciones_test.csv", "umbral.json"]
+    names = [profile_file, "predicciones_test.csv", "umbral.json"]
     try:
         contents = {n: read(n) for n in names}
         try:
@@ -74,7 +74,6 @@ def load_profile(source, profile_file, top_k=5):
         if archive is not None:
             archive.close()
     client = json.loads(contents[profile_file])
-    context = json.loads(contents["contexto_explicacion.json"])
     threshold_record = json.loads(contents["umbral.json"])
     run_id = global_evidence["provenance"]["predictive_run_id"]
     if client.get("run_id") != run_id:
@@ -112,39 +111,15 @@ def load_profile(source, profile_file, top_k=5):
                 raise ValueError("Etiqueta vacía")
         else:
             finite(value, feature)
-    stats = context.get("estadisticas_poblacionales_train", {}).get("numericas", {})
-    reference, comparisons = {}, {}
-    for feature in global_evidence["required_features"]:
-        if feature not in stats or not isinstance(values[feature], (int, float)):
-            continue
-        quartiles = {k: finite(stats[feature][k], k) for k in ("p25", "p50_mediana", "p75")}
-        q25, q50, q75 = quartiles.values()
-        if not q25 <= q50 <= q75:
-            raise ValueError("Cuartiles no ordenados")
-        reference[feature] = quartiles
-        x = values[feature]
-        relation = "below_p25" if x < q25 else "p25_to_p50" if x <= q50 else "p50_to_p75" if x <= q75 else "above_p75"
-        comparisons[feature] = {"value": x, "relation": relation, "reference_split": "train",
-                                "interpretation": "Comparación descriptiva; no percentil exacto ni efecto individual."}
-    return {"schema_version": "profile-global-evidence/2", "scope": "profile_global_context",
+    return {"schema_version": "profile-global-evidence/3", "scope": "profile_global_context",
             "provenance": {"predictive_run_id": run_id, "profile_file": profile_file,
                            "source_sha256": {**global_evidence["provenance"]["source_sha256"], **{n: sha256(d) for n, d in contents.items()}},
                            "manifest_verified": True},
             "profile": {"test_position": position, "values": values},
-            "prediction": {"score": score, "output_scale": "uncalibrated_sigmoid_score", "threshold": threshold,
-                           "predicted_class": predicted, "threshold_criterion": threshold_record.get("criterio"),
-                           "interpretation": "Clasificación del modelo; no decisión bancaria ni probabilidad calibrada."},
+            "prediction": {"score": score, "threshold": threshold, "predicted_class": predicted},
             "global": {"sample": global_evidence["sample"], "aggregation": "mean_absolute_shap",
                        "ranking": global_evidence["ranking"], "required_features": global_evidence["required_features"]},
-            "feature_dictionary": {f: definition(f) for f in values},
-            "population_reference": {"split": "train", "quartiles": reference},
-            "programmatic_checks": {"score_threshold_relation": "at_or_above" if predicted else "below",
-                                    "score_minus_threshold": score - threshold,
-                                    "classification_consistent": True, "population_comparisons": comparisons},
-            "limits": ["No incluye SHAP local: no explica la puntuación individual.",
-                       "Importancia global absoluta sin dirección ni causalidad.",
-                       "Las etiquetas categóricas se conservan como fueron exportadas, sin revalidar su semántica.",
-                       "No incluye clase real, decisiones bancarias ni categoría histórica de riesgo."]}
+            "feature_dictionary": {f: definition(f) for f in values}}
 
 
 def prepare(source, profile_file, output, top_k=5):
@@ -154,13 +129,9 @@ def prepare(source, profile_file, output, top_k=5):
     write_json(output / "evidence.json", evidence)
     for role in ("explainer", "verifier"):
         template = ROOT / "prompts" / role / "profile_v2.txt"
-        instructions = template.read_text(encoding="utf-8")
-        if role == "explainer":
-            instructions = render_explainer_instructions(instructions, evidence)
-        (output / f"{role}_instructions.txt").write_text(instructions, encoding="utf-8")
+        (output / f"{role}_instructions.txt").write_bytes(template.read_bytes())
     for family in ("qwen3", "gpt_oss", "deepseek_r1_distill"):
         write_json(output / f"explainer_{family}_messages.json", build_messages("explainer", family, evidence))
-    (output / "model_plan.json").write_bytes((ROOT / "configs/experiments/profile_prompt_v2.json").read_bytes())
     record = {"status": "prepared_without_inference", "scope": evidence["scope"],
               "predictive_run_id": evidence["provenance"]["predictive_run_id"], "profile_file": profile_file,
               "files_sha256": {p.name: sha256(p.read_bytes()) for p in output.iterdir() if p.is_file()}}
