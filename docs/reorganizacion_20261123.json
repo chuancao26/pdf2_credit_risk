@@ -1,0 +1,158 @@
+{
+  "tipo": "reorganizacion_de_carpetas",
+  "fecha": "2026-11-23",
+  "archivos_movidos": 25,
+  "verificacion_sha256": "Todos los archivos conservan exactamente su contenido.",
+  "archivos": [
+    {
+      "origen": "data_artefacts.pkl",
+      "destino": "legacy/exploratory/data_artefacts.pkl",
+      "sha256": "ab678aa0556742e530503c66675401c0f8fcaff6c595092ec0f52e19df46bc4e",
+      "bytes": 4819534
+    },
+    {
+      "origen": "ft_transformer_best.pt",
+      "destino": "legacy/exploratory/ft_transformer_best.pt",
+      "sha256": "6b9b99428ca9922ca2993f2d3cf1125edbe6b1a0b8947d739f9d02c621764bea",
+      "bytes": 3677282
+    },
+    {
+      "origen": "importancia_global.png",
+      "destino": "legacy/exploratory/importancia_global.png",
+      "sha256": "51e1fd51010f6e23a5e5c9dc32c249eb2f6d6e3bebb64f24423d410460ae3d63",
+      "bytes": 160073
+    },
+    {
+      "origen": "resultados_baselines.csv",
+      "destino": "legacy/exploratory/resultados_baselines.csv",
+      "sha256": "b3178a01ce7d04ac40c1e41e8e60b697e1b2151d3f952c2b59542daee275bb83",
+      "bytes": 699
+    },
+    {
+      "origen": "shap_global.json",
+      "destino": "legacy/exploratory/shap_global.json",
+      "sha256": "d7a9761db2ba98fa2c20ccee3f0c0cce291556efa6af8878dcd35ae75d7a1815",
+      "bytes": 2023
+    },
+    {
+      "origen": "contexto_explicacion.json",
+      "destino": "legacy/exploratory/contexto_explicacion.json",
+      "sha256": "432b9ff2de9f1c885bca21b8d220b10e8b2a264478e586a90691ceb34180c447",
+      "bytes": 12386
+    },
+    {
+      "origen": "logs_auditoria/audit_log_alto_idx318.json",
+      "destino": "legacy/exploratory/logs_auditoria/audit_log_alto_idx318.json",
+      "sha256": "b2eecfd5d27117d8a0bc58c55c3858be53696ac0c244296598e40c85fef6a86c",
+      "bytes": 16545
+    },
+    {
+      "origen": "logs_auditoria/audit_log_bajo_idx635.json",
+      "destino": "legacy/exploratory/logs_auditoria/audit_log_bajo_idx635.json",
+      "sha256": "e23011e5b82e7fd9f5c108a5ac57597271e11a24e5fe11f1c2881d96e9e1d342",
+      "bytes": 13877
+    },
+    {
+      "origen": "logs_auditoria/audit_log_maximo_idx1306.json",
+      "destino": "legacy/exploratory/logs_auditoria/audit_log_maximo_idx1306.json",
+      "sha256": "595b71da17f9b78bd64ae0dd86124f3c03e8be7e867816b6dc618878e3990d4a",
+      "bytes": 13924
+    },
+    {
+      "origen": "logs_auditoria/audit_log_medio_idx4095.json",
+      "destino": "legacy/exploratory/logs_auditoria/audit_log_medio_idx4095.json",
+      "sha256": "d1db598ef28f388c7570106cfa66defd20451d4c8be2d4b452c2a65e391b6d5a",
+      "bytes": 14155
+    },
+    {
+      "origen": "logs_auditoria/audit_log_minimo_idx715.json",
+      "destino": "legacy/exploratory/logs_auditoria/audit_log_minimo_idx715.json",
+      "sha256": "8c0acb2ff841c9b01b6c525bab388eaf45569940f0f649cec10f8dd2374cb7ce",
+      "bytes": 14541
+    },
+    {
+      "origen": "resultados_xai/dictamen_final_alto_idx318.md",
+      "destino": "legacy/exploratory/resultados_xai/dictamen_final_alto_idx318.md",
+      "sha256": "65f77df44fb628786a71b7f735b98c698b3689a1102191596519ba45f47bfc11",
+      "bytes": 5441
+    },
+    {
+      "origen": "resultados_xai/dictamen_final_bajo_idx635.md",
+      "destino": "legacy/exploratory/resultados_xai/dictamen_final_bajo_idx635.md",
+      "sha256": "026f07ae42950d8096cb25133e52458ce9ab1dcc59855bdfdeebe6ac49c2abec",
+      "bytes": 4865
+    },
+    {
+      "origen": "resultados_xai/dictamen_final_maximo_idx1306.md",
+      "destino": "legacy/exploratory/resultados_xai/dictamen_final_maximo_idx1306.md",
+      "sha256": "8065d67efb286ff0aae5423e2200e01f562772d9cf2999eccf593e08b232746b",
+      "bytes": 4453
+    },
+    {
+      "origen": "resultados_xai/dictamen_final_medio_idx4095.md",
+      "destino": "legacy/exploratory/resultados_xai/dictamen_final_medio_idx4095.md",
+      "sha256": "e287856c0fa7d1c5a646f07524318c030b8bdfe80510196fe6f4de528fc0a2e5",
+      "bytes": 4560
+    },
+    {
+      "origen": "resultados_xai/dictamen_final_minimo_idx715.md",
+      "destino": "legacy/exploratory/resultados_xai/dictamen_final_minimo_idx715.md",
+      "sha256": "03a79113f0a3ba97b463b3e69d4b866ba335cad9f090da165554d6a528aad13b",
+      "bytes": 4727
+    },
+    {
+      "origen": "cliente_riesgo_alto_idx318_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_alto_idx318_xai.json",
+      "sha256": "a5e7ea882ae75342b46cd918e392fc9cd3b52e6965c258e80837517283e8b654",
+      "bytes": 2549
+    },
+    {
+      "origen": "cliente_riesgo_bajo_idx635_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_bajo_idx635_xai.json",
+      "sha256": "1708bdea2fe183b999923387230c4fff807cc15793a2b2ea5a9306b1cdd82aad",
+      "bytes": 2586
+    },
+    {
+      "origen": "cliente_riesgo_maximo_idx1306_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_maximo_idx1306_xai.json",
+      "sha256": "ce3960eb6e3dcbf4c1c58ab32f32cc4ca9f1cc642ed6d076974cd147d067e89d",
+      "bytes": 2558
+    },
+    {
+      "origen": "cliente_riesgo_maximo_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_maximo_xai.json",
+      "sha256": "3effec4e9ed4c35c79544e8cad9c1f9bf9bdc5bacb792eb72cdd5b45c2bcba14",
+      "bytes": 2034
+    },
+    {
+      "origen": "cliente_riesgo_medio_idx4095_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_medio_idx4095_xai.json",
+      "sha256": "b42b494e3a2269176666eacef9dd4cadddf8dcecc3f2310f64c5df6ffa6208ac",
+      "bytes": 2597
+    },
+    {
+      "origen": "cliente_riesgo_minimo_idx715_xai.json",
+      "destino": "legacy/exploratory/cliente_riesgo_minimo_idx715_xai.json",
+      "sha256": "5cd60a1a26470e8b081147e4c3db6441cec39576dc73af05e788dbc31cc453b4",
+      "bytes": 2597
+    },
+    {
+      "origen": "20261120T152513_489187Z.zip",
+      "destino": "artifacts/predictive/20261120T152513_489187Z/20261120T152513_489187Z.zip",
+      "sha256": "515cbb20741574d88b699d35b5f15ec4800f1ef07c4e460619d2f88058f016bd",
+      "bytes": 9924970
+    },
+    {
+      "origen": "ejecucion.json",
+      "destino": "artifacts/predictive/20261120T152513_489187Z/ejecucion.json",
+      "sha256": "1630afed3c17e02cfe941fd6c7ea6ea7ddc6dea01f262fa7f1fcdbdc42dc8bed",
+      "bytes": 2826
+    },
+    {
+      "origen": "tesis.ipynb",
+      "destino": "notebooks/tesis.ipynb",
+      "sha256": "a88e17d22da7da2bbfa3893ad700d38078e46c49f2f64496c1f7021417173f21",
+      "bytes": 16683
+    }
+  ]
+}

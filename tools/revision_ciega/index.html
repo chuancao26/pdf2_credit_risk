@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisión ciega · Perfil 867</title>
+  <link rel="stylesheet" href="/estilo.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="cabecera">
+      <div>
+        <h1>Revisión ciega</h1>
+        <p>Perfil 867</p>
+      </div>
+      <div class="avance">
+        <p id="progreso">Cargando la ficha…</p>
+        <progress id="barra" aria-label="Progreso de etiquetado" hidden></progress>
+      </div>
+    </header>
+    <p id="estado" class="estado" role="status" aria-live="polite"></p>
+    <div id="trabajo" hidden>
+      <nav class="navegacion" aria-label="Navegación de casos">
+        <label for="filtro">Mostrar</label>
+        <select id="filtro">
+          <option value="pending">Pendientes</option>
+          <option value="doubt">Dudas</option>
+          <option value="all">Todos los casos</option>
+        </select>
+        <span id="caso-actual"></span>
+        <div class="navegacion-botones">
+          <button id="anterior" type="button">Anterior</button>
+          <button id="siguiente" type="button">Siguiente</button>
+        </div>
+      </nav>
+      <div class="espacio">
+        <aside aria-labelledby="titulo-evidencia">
+          <h2 id="titulo-evidencia">Evidencia original</h2>
+          <dl id="prediccion" class="prediccion"></dl>
+          <h3>SHAP global</h3>
+          <p id="muestra" class="secundario"></p>
+          <div id="shap-principal" class="tabla"></div>
+          <details>
+            <summary>Ver el resto del ranking</summary>
+            <div id="shap-resto" class="tabla"></div>
+          </details>
+          <details>
+            <summary>Ver perfil y glosario</summary>
+            <div id="perfil" class="tabla"></div>
+          </details>
+        </aside>
+        <section id="panel-caso" aria-labelledby="titulo-caso">
+          <p id="bandeja-vacia" hidden></p>
+          <div id="lectura">
+            <h2 id="titulo-caso" tabindex="-1">Explicación</h2>
+            <div class="textos">
+              <section>
+                <h3>CoT</h3>
+                <div class="texto" id="cot" tabindex="0" aria-label="CoT de la explicación"></div>
+              </section>
+              <section>
+                <h3>Narrativa</h3>
+                <div class="texto" id="narrativa" tabindex="0" aria-label="Narrativa de la explicación"></div>
+              </section>
+            </div>
+            <form id="veredicto">
+              <div class="campos">
+                <label>Tipo de error
+                  <select id="error">
+                    <option value="">Selecciona un error</option>
+                  </select>
+                </label>
+                <label>Nota breve para errores o dudas
+                  <textarea id="notas" rows="2" placeholder="Indica qué dato o afirmación revisaste."></textarea>
+                </label>
+              </div>
+              <div class="acciones">
+                <button type="submit" class="principal">Enviar error</button>
+                <button type="button" id="sin-error">Sin error</button>
+                <button type="button" id="marcar-duda">Marcar duda</button>
+              </div>
+              <p id="estado-caso" class="secundario"></p>
+            </form>
+          </div>
+        </section>
+      </div>
+      <footer id="destino"></footer>
+    </div>
+  </main>
+</body>
+</html>

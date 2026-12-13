@@ -14,6 +14,15 @@ from sklearn.metrics import roc_auc_score, f1_score, precision_score, recall_sco
 import xgboost as xgb
 import lightgbm as lgb
 import warnings
+import argparse
+import os
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--run-dir", type=Path, help="Carpeta de evidencias generada por model.py")
+args = parser.parse_args()
+if args.run_dir:
+    os.chdir(args.run_dir.resolve())
 
 warnings.filterwarnings("ignore")
 

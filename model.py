@@ -3,14 +3,13 @@
 Pipeline End-to-End: Adquisición de datos + EDA + Entrenamiento + SHAP
 para FT-Transformer sobre el dataset Taiwan Credit Card Default (UCI id=350).
 
-Hardware objetivo: GTX 1050 Ti (4GB VRAM)
+Ejecución en Colab o local con evidencias aisladas y ZIP descargable.
 
 Este script fusiona en uno solo lo que antes eran dos pasos separados:
   1) Descarga, limpieza, EDA, encoding, split y normalización de los datos.
   2) Construcción, entrenamiento y auditoría XAI (SHAP) del FT-Transformer.
 
-Ya no es necesario guardar 'data_artefacts.pkl' en Colab y bajarlo a la PC:
-todo corre en el mismo proceso.
+Ver README.md para los comandos de ejecución y descarga.
 """
 
 import os
@@ -18,7 +17,41 @@ import sys
 import gc
 import json
 import pickle
-import warnings
+import argparse
+import random
+import time
+from pathlib import Path
+
+from evidence import EvidenceRun, save_json, sha256
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output-dir", default="runs", help="Carpeta de ejecuciones (puede estar en Drive)")
+parser.add_argument("--checkpoint", type=Path, help="Evaluar pesos existentes; por defecto entrena desde cero")
+parser.add_argument("--seed", type=int, default=42)
+parser.add_argument("--epochs", type=int, default=50)
+parser.add_argument("--batch-size", type=int, default=256)
+parser.add_argument("--shap-nsamples", type=int, default=150)
+parser.add_argument("--skip-shap", action="store_true", help="Guardar solo entrenamiento y evaluación")
+args = parser.parse_args()
+if min(args.epochs, args.batch_size, args.shap_nsamples) < 1:
+    parser.error("epochs, batch-size y shap-nsamples deben ser positivos")
+if args.checkpoint:
+    args.checkpoint = args.checkpoint.resolve()
+    if not args.checkpoint.is_file():
+        parser.error("No existe el checkpoint indicado")
+config = {**vars(args), "checkpoint": str(args.checkpoint) if args.checkpoint else None,
+          "learning_rate": 1e-4, "weight_decay": 1e-5, "patience": 10,
+          "gradient_clip": 1.0, "background_size": 200, "background_clusters": 20,
+          "shap_l1_reg": "num_features(10)", "shap_link": "identity",
+          "scheduler": {"name": "ReduceLROnPlateau", "mode": "min", "factor": 0.5, "patience": 5},
+          "split": [0.70, 0.15, 0.15], "threshold_grid": [0.05, 0.95, 0.01],
+          "threshold_criterion": "max_f1_validation_first_tie",
+          "categorical_encoding": "LabelEncoder_fit_full_dataset_legacy",
+          "deduplication": "features_only_keep_first_legacy"}
+run = EvidenceRun(args.output_dir, __file__, config)
+# Todos los nombres de salida quedan dentro de la ejecución, nunca sobre los resultados anteriores.
+os.chdir(run.directory)
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
 import numpy as np
 import pandas as pd
@@ -33,12 +66,23 @@ from ucimlrepo import fetch_ucirepo
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler, LabelEncoder
 from sklearn.utils.class_weight import compute_class_weight
-from sklearn.metrics import roc_auc_score, f1_score, accuracy_score
+from sklearn.metrics import (roc_auc_score, f1_score, accuracy_score, precision_score,
+                             recall_score, confusion_matrix, classification_report,
+                             average_precision_score, brier_score_loss, RocCurveDisplay,
+                             PrecisionRecallDisplay, ConfusionMatrixDisplay)
+from sklearn.calibration import CalibrationDisplay
 
 import rtdl_revisiting_models as rtdl
 import shap
 
-warnings.filterwarnings("ignore")
+random.seed(args.seed)
+np.random.seed(args.seed)
+torch.manual_seed(args.seed)
+if torch.cuda.is_available():
+    torch.cuda.manual_seed_all(args.seed)
+torch.backends.cudnn.benchmark = False
+torch.backends.cudnn.deterministic = True
+torch.use_deterministic_algorithms(True, warn_only=True)
 pd.set_option("display.max_columns", 50)
 pd.set_option("display.float_format", "{:.4f}".format)
 
@@ -54,6 +98,10 @@ print("--- Iniciando Sistema ---")
 print(f"Dispositivo: {DEVICE}")
 if torch.cuda.is_available():
     print(f"GPU detectada: {torch.cuda.get_device_name(0)}")
+run.update(etapa="adquisicion", dispositivo=str(DEVICE),
+           gpu=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+           cuda=torch.version.cuda,
+           reproducibilidad="Semillas fijadas; operaciones no deterministas generan avisos, no garantía entre plataformas")
 
 # ==========================================
 # 1. ADQUISICIÓN DE DATOS
@@ -91,6 +139,14 @@ COLUMN_MAPPING = {
 }
 
 X_raw = X_raw.rename(columns=COLUMN_MAPPING)
+source_rows = pd.Series(np.arange(len(X_raw)), index=X_raw.index, name="fila_fuente_0based")
+source_ids = dataset.data.ids
+if source_ids is not None:
+    source_ids = source_ids.copy()
+    source_ids.columns = [f"uci_{name}" for name in source_ids.columns]
+    source_ids = source_ids.set_axis(X_raw.index)
+raw_export = pd.concat([source_rows, source_ids, X_raw, y_raw], axis=1)
+raw_export.to_csv("datos_originales.csv", index=False)
 print(list(X_raw.columns))
 
 # NUMÉRICAS:
@@ -129,6 +185,10 @@ y = y_raw.copy()
 y.columns = ["target"]
 
 antes = len(X)
+duplicate_audit = pd.concat([source_rows, X, y], axis=1)
+duplicate_audit["eliminada"] = X.duplicated(keep="first")
+duplicate_audit.loc[X.duplicated(keep=False)].to_csv("auditoria_duplicados.csv", index=False)
+conflicting_groups = int(pd.concat([X, y], axis=1).groupby(list(X.columns), dropna=False)["target"].nunique().gt(1).sum())
 X = X.drop_duplicates()
 y = y.loc[X.index]
 print(f"\nDuplicados eliminados: {antes - len(X)}")
@@ -143,8 +203,23 @@ print(f"\nMARRIAGE - valores únicos antes: {sorted(X['MARRIAGE'].unique())}")
 X['MARRIAGE'] = X['MARRIAGE'].replace({0: 3})
 print(f"MARRIAGE - valores únicos después: {sorted(X['MARRIAGE'].unique())}")
 
+retained_rows = source_rows.loc[X.index].reset_index(drop=True)
+retained_ids = source_ids.loc[X.index].reset_index(drop=True) if source_ids is not None else None
 X = X.reset_index(drop=True)
 y = y.reset_index(drop=True)
+pd.concat([retained_rows, retained_ids, X, y], axis=1).to_csv("datos_limpios.csv", index=False)
+save_json("limpieza.json", {
+    "n_original": antes, "n_final": len(X), "n_predictores": X.shape[1],
+    "duplicados_eliminados": antes - len(X), "criterio": "Solo X, conserva primera fila (protocolo histórico)",
+    "grupos_mismo_X_etiqueta_distinta": conflicting_groups,
+    "nulos_originales": {k: int(v) for k, v in nulos.items()},
+    "education_remapeados": int(X_raw.EDUCATION.isin([0, 5, 6]).sum()),
+    "marriage_remapeados": int(X_raw.MARRIAGE.eq(0).sum()),
+    "imputacion": None, "tratamiento_atipicos": None,
+    "clases_originales": {str(k): int(v) for k, v in y_raw.iloc[:, 0].value_counts().items()},
+    "clases_finales": {str(k): int(v) for k, v in y.target.value_counts().items()},
+})
+X.describe().to_csv("estadisticas_descriptivas.csv")
 
 print(f"\nShape final: {X.shape}")
 
@@ -217,7 +292,7 @@ DICCIONARIO_CATEGORIAS = {
     "EDUCATION": {"1": "Posgrado", "2": "Universidad", "3": "Secundaria", "4": "Otro"},
     "MARRIAGE": {"1": "Casado", "2": "Soltero", "3": "Otro"},
     "PAY_0_a_PAY_6": {
-        "-2": "Sin consumo / sin línea usada",
+        "-2": "Código observado sin definición verificada en la fuente citada; no inferir pago puntual ni ausencia de consumo",
         "-1": "Pago puntual",
         "0": "Pago mínimo dentro del plazo (uso de crédito revolvente)",
         "1": "1 mes de retraso",
@@ -225,6 +300,7 @@ DICCIONARIO_CATEGORIAS = {
         "...": "N meses de retraso (hasta 8)",
     },
 }
+save_json("diccionario_categorias.json", DICCIONARIO_CATEGORIAS)
 
 # ==========================================
 # 5. ENCODING DE VARIABLES CATEGÓRICAS
@@ -248,12 +324,12 @@ print(f"\nCardinalidades (para FT-Transformer): {cat_cardinalities}")
 # ==========================================
 X_temp, X_test, y_temp, y_test_s = train_test_split(
     X_encoded, y["target"],
-    test_size=0.15, stratify=y["target"], random_state=42
+    test_size=0.15, stratify=y["target"], random_state=args.seed
 )
 
 X_train, X_val, y_train_s, y_val_s = train_test_split(
     X_temp, y_temp,
-    test_size=0.15 / 0.85, stratify=y_temp, random_state=42
+    test_size=0.15 / 0.85, stratify=y_temp, random_state=args.seed
 )
 
 # Conservamos el perfil REAL (sin label-encoding ni estandarización) de los splits,
@@ -262,6 +338,19 @@ X_train, X_val, y_train_s, y_val_s = train_test_split(
 # para calcular estadísticas poblacionales de referencia (contexto para el explainer LLM).
 X_test_raw_real = X.loc[X_test.index].reset_index(drop=True)
 X_train_raw_real = X.loc[X_train.index].reset_index(drop=True)
+split_tables = []
+split_summary = {}
+for split_name, frame, labels in [("train", X_train, y_train_s), ("validation", X_val, y_val_s), ("test", X_test, y_test_s)]:
+    table = pd.DataFrame({"split": split_name, "posicion_split": np.arange(len(frame)),
+                          "indice_limpio": frame.index,
+                          "fila_fuente_0based": retained_rows.iloc[frame.index].to_numpy(),
+                          "target": labels.to_numpy()})
+    if retained_ids is not None:
+        table = pd.concat([table, retained_ids.iloc[frame.index].reset_index(drop=True)], axis=1)
+    split_tables.append(table)
+    split_summary[split_name] = {"n": len(frame), "n_default": int(labels.sum()), "tasa_default": float(labels.mean())}
+pd.concat(split_tables, ignore_index=True).to_csv("particiones.csv", index=False)
+save_json("particiones_resumen.json", split_summary)
 
 print(f"Train:      {len(X_train):,} filas  ({len(X_train) / len(X) * 100:.1f}%)")
 print(f"Validation: {len(X_val):,}  filas  ({len(X_val) / len(X) * 100:.1f}%)")
@@ -332,7 +421,7 @@ print(f"  Encoding categórico:   LabelEncoder (índices para FT-Transformer)")
 print(f"  Normalización num.:    StandardScaler (fit solo en train)")
 
 # ==========================================
-# 8. RESPALDO DE ARTEFACTOS (opcional)
+# 8. RESPALDO DE ARTEFACTOS
 # ==========================================
 artefactos = {
     "X_train_num": X_train_num, "X_train_cat": X_train_cat,
@@ -346,15 +435,23 @@ artefactos = {
     "class_weights": CLASS_WEIGHTS,
     "X_test_raw": X_test.reset_index(drop=True),
     "y_test_raw": y_test_s.reset_index(drop=True),
+    "X_train_real": X_train_raw_real,
+    "X_val_real": X.loc[X_val.index].reset_index(drop=True),
+    "X_test_real": X_test_raw_real,
+    "particiones": pd.concat(split_tables, ignore_index=True),
+    "run_id": run.metadata["run_id"],
 }
 with open(ARTEFACTOS_PKL, "wb") as f:
     pickle.dump(artefactos, f)
-print(f"\n--> Respaldo de artefactos guardado en '{ARTEFACTOS_PKL}' (opcional, no se vuelve a leer en esta corrida)")
+print(f"\n--> Respaldo de artefactos guardado en '{ARTEFACTOS_PKL}'")
+run.update(datos_originales_sha256=sha256("datos_originales.csv"),
+           datos_limpios_sha256=sha256("datos_limpios.csv"),
+           artefactos_sha256=sha256(ARTEFACTOS_PKL))
 
 # ==========================================
 # 9. DATALOADERS
 # ==========================================
-BATCH_SIZE = 256  # Tamaño de batch seguro para 4GB VRAM en entrenamiento
+BATCH_SIZE = args.batch_size
 
 train_loader = DataLoader(
     TensorDataset(torch.tensor(X_train_num), torch.tensor(X_train_cat), torch.tensor(y_train)),
@@ -373,19 +470,41 @@ test_loader = DataLoader(
 # 10. CONSTRUCCIÓN DEL MODELO
 # ==========================================
 defaults = rtdl.FTTransformer.get_default_kwargs()
+save_json("arquitectura.json", {"defaults": defaults, "n_cont_features": N_NUM_FEATURES,
+                              "cat_cardinalities": CAT_CARDINALITIES, "d_out": 1,
+                              "feature_order": todas_las_caracteristicas,
+                              "categorias": {col: le.classes_.tolist() for col, le in label_encoders.items()}})
 model = rtdl.FTTransformer(
     n_cont_features=N_NUM_FEATURES,
     cat_cardinalities=CAT_CARDINALITIES,
     **defaults,
     d_out=1,
 ).to(DEVICE)
+Path("arquitectura.txt").write_text(str(model), encoding="utf-8")
+run.update(parametros_entrenables=sum(p.numel() for p in model.parameters() if p.requires_grad),
+           pos_weight=float(CLASS_WEIGHTS[1] / CLASS_WEIGHTS[0]), cudnn=torch.backends.cudnn.version())
 
 # ==========================================
-# 11. ENTRENAMIENTO (si no existe el modelo guardado)
+# 11. ENTRENAMIENTO O EVALUACIÓN EXPLÍCITA DE CHECKPOINT
 # ==========================================
-if os.path.exists(MODEL_PATH):
-    print(f"\n[INFO] Modelo previo detectado ({MODEL_PATH}). Cargando pesos...")
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+training_started = time.perf_counter()
+run.update(etapa="entrenamiento", modo="evaluacion_checkpoint" if args.checkpoint else "entrenamiento_desde_cero")
+if args.checkpoint:
+    print(f"\n[INFO] Cargando pesos explícitos: {args.checkpoint}")
+    # Los pesos solos no identifican su preprocesamiento ni la partición de evaluación.
+    original_artifacts = args.checkpoint.parent / "data_artefacts.pkl"
+    if not original_artifacts.is_file():
+        raise FileNotFoundError("El checkpoint debe acompañarse de su data_artefacts.pkl original")
+    with original_artifacts.open("rb") as stream:
+        previous = pickle.load(stream)
+    for key in ("X_train_num", "X_train_cat", "X_val_num", "X_val_cat", "X_test_num", "X_test_cat", "y_train", "y_val", "y_test"):
+        if not np.array_equal(previous[key], artefactos[key]):
+            raise ValueError(f"Checkpoint incompatible con los datos regenerados: {key}")
+    run.update(checkpoint_datos_verificados=True, artefactos_origen_sha256=sha256(original_artifacts))
+    model.load_state_dict(torch.load(args.checkpoint, map_location=DEVICE, weights_only=True))
+    torch.save(model.state_dict(), MODEL_PATH)
+    run.update(checkpoint_origen=str(args.checkpoint), checkpoint_origen_sha256=sha256(args.checkpoint),
+               historial_entrenamiento_disponible=False)
 else:
     print("\n--- Iniciando Entrenamiento ---")
     pos_weight = torch.tensor([CLASS_WEIGHTS[1] / CLASS_WEIGHTS[0]], dtype=torch.float32).to(DEVICE)
@@ -393,12 +512,16 @@ else:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-5)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=5)
 
-    N_EPOCHS = 50
+    N_EPOCHS = args.epochs
     PATIENCE = 10
     best_val_loss = float("inf")
     patience_ctr = 0
+    history = []
+    best_epoch = None
 
     for epoch in range(1, N_EPOCHS + 1):
+        epoch_started = time.perf_counter()
+        epoch_lr = optimizer.param_groups[0]["lr"]
         model.train()
         train_losses = []
         for x_num, x_cat, y_batch in train_loader:
@@ -429,10 +552,16 @@ else:
             best_val_loss = val_loss
             patience_ctr = 0
             torch.save(model.state_dict(), MODEL_PATH)
+            best_epoch = epoch
         else:
             patience_ctr += 1
 
         print(f"Epoch {epoch:2d} | Train Loss: {train_loss:.4f} | Val Loss: {val_loss:.4f} | Val AUC: {val_auc:.4f}")
+        history.append({"epoch": epoch, "train_loss": float(train_loss), "val_loss": float(val_loss),
+                        "val_auc": float(val_auc), "learning_rate": epoch_lr,
+                        "seconds": time.perf_counter() - epoch_started})
+        pd.DataFrame(history).to_csv("historial_entrenamiento.csv", index=False)
+        run.update(mejor_epoca=best_epoch, mejor_val_loss=float(best_val_loss), epocas_completadas=epoch)
 
         if patience_ctr >= PATIENCE:
             print(f"Early stopping en época {epoch}.")
@@ -440,6 +569,12 @@ else:
 
     print("\nEntrenamiento finalizado. Cargando el mejor modelo para la evaluación...")
     model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+    history_frame = pd.DataFrame(history)
+    history_frame.plot(x="epoch", y=["train_loss", "val_loss"])
+    plt.savefig("curvas_entrenamiento.png", dpi=200, bbox_inches="tight")
+    plt.close()
+
+run.update(entrenamiento_segundos=time.perf_counter() - training_started, checkpoint_sha256=sha256(MODEL_PATH))
 
 # ==========================================
 # 11.5 THRESHOLD ÓPTIMO DE CLASIFICACIÓN
@@ -464,22 +599,83 @@ thresholds_grid = np.arange(0.05, 0.96, 0.01)
 f1_scores_grid = [f1_score(val_labels_final, (val_probs_final >= t).astype(int)) for t in thresholds_grid]
 THRESHOLD = float(thresholds_grid[int(np.argmax(f1_scores_grid))])
 print(f"--> Threshold óptimo seleccionado: {THRESHOLD:.2f} (F1 val = {max(f1_scores_grid):.4f})")
+pd.DataFrame({"threshold": thresholds_grid, "f1_validation": f1_scores_grid}).to_csv("busqueda_umbral.csv", index=False)
+save_json("umbral.json", {"threshold": THRESHOLD, "f1_validation": float(max(f1_scores_grid)),
+                         "criterio": "Máximo F1 en validación; primer umbral en caso de empate", "calibracion_probabilidades": False})
+
+
+def predict_loader(loader):
+    predictions = []
+    model.eval()
+    with torch.no_grad():
+        for x_num, x_cat, _ in loader:
+            predictions.append(torch.sigmoid(model(x_num.to(DEVICE), x_cat.to(DEVICE)).squeeze(1)).cpu().numpy())
+    return np.concatenate(predictions)
+
+
+def evaluate_split(name, labels, probabilities):
+    predicted = (probabilities >= THRESHOLD).astype(int)
+    tn, fp, fn, tp = confusion_matrix(labels, predicted, labels=[0, 1]).ravel()
+    metrics = {"auc": float(roc_auc_score(labels, probabilities)),
+               "f1": float(f1_score(labels, predicted, zero_division=0)),
+               "precision": float(precision_score(labels, predicted, zero_division=0)),
+               "recall": float(recall_score(labels, predicted, zero_division=0)),
+               "accuracy": float(accuracy_score(labels, predicted)),
+               "average_precision": float(average_precision_score(labels, probabilities)),
+               "brier_score": float(brier_score_loss(labels, probabilities)),
+               "threshold": THRESHOLD, "n": len(labels),
+               "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
+    table = pd.read_csv("particiones.csv")
+    table = table.loc[table["split"] == name].reset_index(drop=True)
+    table["score_default"] = probabilities
+    table["clase_predicha"] = predicted
+    table["threshold"] = THRESHOLD
+    table.to_csv(f"predicciones_{name}.csv", index=False)
+    save_json(f"reporte_clasificacion_{name}.json", classification_report(labels, predicted, output_dict=True, zero_division=0))
+    return metrics
+
+
+# Guardar evaluación ANTES de SHAP: no se pierde si esa etapa se interrumpe.
+run.update(etapa="evaluacion")
+probabilidades = predict_loader(test_loader)
+metrics_val = evaluate_split("validation", y_val, val_probs_final)
+metrics_test = evaluate_split("test", y_test, probabilidades)
+save_json("metricas.json", {"validation": metrics_val, "test": metrics_test})
+pd.DataFrame([{"Modelo": "FT-Transformer", **metrics_test}]).to_csv("resultados_modelo.csv", index=False)
+pd.DataFrame([{"Modelo": "FT-Transformer", "AUC-ROC": metrics_test["auc"], "F1-Score": metrics_test["f1"],
+               "Precision": metrics_test["precision"], "Recall": metrics_test["recall"]}]).to_latex("tabla_modelo.tex", index=False, float_format="%.4f")
+for display, filename in [(RocCurveDisplay, "curva_roc"), (PrecisionRecallDisplay, "curva_precision_recall"),
+                          (CalibrationDisplay, "curva_calibracion")]:
+    display.from_predictions(y_test, probabilidades)
+    plt.savefig(filename + ".png", dpi=200, bbox_inches="tight")
+    plt.close()
+ConfusionMatrixDisplay.from_predictions(y_test, (probabilidades >= THRESHOLD).astype(int), labels=[0, 1])
+plt.savefig("matriz_confusion.png", dpi=200, bbox_inches="tight")
+plt.close()
+run.update(metricas_test=metrics_test)
+if args.skip_shap:
+    run.complete()
+    sys.exit(0)
 
 # ==========================================
 # 12. EXPLICABILIDAD (SHAP) - OPTIMIZADO
 # ==========================================
 print("\n--- Iniciando Auditoría XAI (SHAP) ---")
+run.update(etapa="shap")
+shap_started = time.perf_counter()
 model.eval()
 if torch.cuda.is_available():
     torch.cuda.empty_cache()
 gc.collect()
 
 background_size = 200
-np.random.seed(42)
+np.random.seed(args.seed)
 bg_indices = np.random.choice(len(X_train_num), background_size, replace=False)
 bg_combined = np.hstack([X_train_num[bg_indices], X_train_cat[bg_indices]])
 print("Calculando clusters base...")
 bg_summary = shap.kmeans(bg_combined, 20)
+np.savez_compressed("shap_background.npz", train_positions=bg_indices, sampled_rows=bg_combined,
+                    centers=bg_summary.data, weights=bg_summary.weights)
 
 
 def predict_wrapper_batched(X_combined):
@@ -514,7 +710,21 @@ test_size_global = len(X_test_num)
 test_combined_global = np.hstack([X_test_num[:test_size_global], X_test_cat[:test_size_global]])
 
 print(f"Calculando SHAP Values para {test_size_global} muestras. Esto puede tomar unos minutos...")
-shap_values_global = explainer.shap_values(test_combined_global, nsamples=150)
+shap_values_global = np.asarray(explainer.shap_values(test_combined_global, nsamples=args.shap_nsamples,
+                                                    l1_reg=config["shap_l1_reg"]))
+if shap_values_global.shape != test_combined_global.shape:
+    raise ValueError(f"Forma SHAP inesperada: {shap_values_global.shape}; esperada {test_combined_global.shape}")
+residuals = probabilidades - SHAP_EXPECTED_VALUE - shap_values_global.sum(axis=1)
+np.savez_compressed("shap_completo.npz", values=shap_values_global, inputs=test_combined_global,
+                    feature_names=np.asarray(todas_las_caracteristicas), expected_value=SHAP_EXPECTED_VALUE,
+                    probabilities=probabilidades, residuals=residuals)
+save_json("shap_diagnostico.json", {"nsamples": args.shap_nsamples, "background_sample_size": background_size,
+    "background_clusters": 20, "expected_value": SHAP_EXPECTED_VALUE,
+    "l1_reg": config["shap_l1_reg"], "link": config["shap_link"],
+    "max_abs_additivity_residual": float(np.abs(residuals).max()),
+    "mean_abs_additivity_residual": float(np.abs(residuals).mean()),
+    "seconds": time.perf_counter() - shap_started,
+    "method": "KernelExplainer, identity link; atribuciones aproximadas, no causales"})
 
 print("\nGuardando Gráfico Global...")
 plt.figure(figsize=(10, 6))
@@ -526,7 +736,7 @@ plt.close()
 print("--> Gráfico guardado como 'importancia_global.png'")
 
 # --- Probabilidades y métricas del modelo en test (con el threshold óptimo) ---
-probabilidades = predict_wrapper_batched(test_combined_global)
+# Usar las mismas puntuaciones ya exportadas: evita inconsistencias por batching en GPU.
 predicciones_test = (probabilidades >= THRESHOLD).astype(int)
 test_auc = roc_auc_score(y_test[:test_size_global], probabilidades)
 test_f1 = f1_score(y_test[:test_size_global], predicciones_test)
@@ -551,6 +761,8 @@ shap_global_export = {
     "metricas_modelo_test": {
         "auc": round(float(test_auc), 4),
         "f1": round(float(test_f1), 4),
+        "precision": metrics_test["precision"],
+        "recall": metrics_test["recall"],
     },
     "importancia_global_mean_abs_shap": importancia_global_dict,
     "importancia_global_promedio_con_signo": importancia_global_signed_dict,
@@ -596,6 +808,7 @@ for i, col in enumerate(PAY_COL_ORDEN, start=1):
         f"'{col}' es el nombre real de esa columna en la fuente UCI). Categórica ordinal: "
         "-1 = pago puntual, 0 = pago mínimo/uso de crédito revolvente sin atraso registrado, "
         "1 = 1 mes de atraso, 2 = 2 meses de atraso, ..., 8 = 8 meses o más de atraso."
+        f" Código -2: {DICCIONARIO_CATEGORIAS['PAY_0_a_PAY_6']['-2']}."
     )
 
 # --- 13.3 Estadísticas poblacionales de referencia (calculadas SOLO sobre train, valores reales sin escalar) ---
@@ -649,6 +862,7 @@ contexto_export = {
         "columnas_numericas": NUM_COLS,
         "columnas_categoricas": CAT_COLS,
         "descripcion_columnas": DESCRIPCION_COLUMNAS,
+        "diccionario_categorias": DICCIONARIO_CATEGORIAS,
     },
     "estadisticas_poblacionales_train": {
         "numericas": estadisticas_numericas,
@@ -739,6 +953,9 @@ for idx_relativo, perfil in zip(indices_representativos, etiquetas_riesgo):
     ]
 
     datos_exportar = {
+        "run_id": run.metadata["run_id"],
+        "fila_fuente_0based": int(retained_rows.iloc[X_test.index[idx_relativo]]),
+        "criterio_seleccion": "Orden de score en test: mínimo, posiciones 25/50/75 por ciento y máximo; no categorías bancarias",
         "perfil_riesgo": perfil,
         "indice_cliente_test": int(idx_relativo),
         "probabilidad_default": round(float(probabilidad_local), 4),
@@ -758,3 +975,12 @@ for idx_relativo, perfil in zip(indices_representativos, etiquetas_riesgo):
     print(f"--> JSON exportado exitosamente: {nombre_archivo_json}")
 
 print("\n=== PROCESO COMPLETADO EXITOSAMENTE ===")
+pd.DataFrame({"feature": todas_las_caracteristicas,
+              "mean_abs_shap": importancia_global_abs,
+              "mean_signed_shap": importancia_global_signed}).sort_values("mean_abs_shap", ascending=False).to_csv("importancia_global.csv", index=False)
+save_json("perfiles_seleccionados.json", [
+    {"perfil": name, "indice_cliente_test": int(index),
+     "archivo": f"cliente_riesgo_{name.lower()}_idx{index}_xai.json"}
+    for index, name in zip(indices_representativos, etiquetas_riesgo)])
+run.update(etapa="finalizado")
+run.complete()
